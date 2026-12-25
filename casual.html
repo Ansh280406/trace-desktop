@@ -1,0 +1,1208 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>TRACE - Casual IDE & Interview</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+
+    <style>
+        /* --- THEME VARIABLES --- */
+        :root {
+            --bg-app: #0d001a;
+            /* Deepest Black-Purple */
+            --bg-sidebar: #05000a;
+            /* Sidebar Black */
+            --bg-panel: #140d1f;
+            /* Explorer Panel */
+            --bg-header: #1a1025;
+            /* Top Bar */
+            --accent: #b026ff;
+            /* Neon Purple */
+            --accent-glow: 0 0 15px rgba(176, 38, 255, 0.4);
+            --text-main: #e0e0e0;
+            --text-muted: #858595;
+            --border: #2d2d3a;
+            --success: #00f260;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+        }
+
+        /* GLOBAL RESETS */
+        * {
+            box-sizing: border-box;
+            outline: none;
+            user-select: none;
+        }
+
+        input,
+        textarea,
+        .ace_editor,
+        .msg {
+            user-select: text;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-app);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        body {
+            margin: 0;
+            font-family: 'Poppins', sans-serif;
+            height: 100vh;
+            background-color: var(--bg-app);
+            color: var(--text-main);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- TITLE BAR --- */
+        .title-bar {
+            height: 30px;
+            background: var(--bg-header);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            -webkit-app-region: drag;
+        }
+
+        .window-controls {
+            position: absolute;
+            right: 0;
+            top: 0;
+            height: 100%;
+            display: flex;
+            -webkit-app-region: no-drag;
+        }
+
+        .win-btn {
+            width: 40px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-main);
+            transition: 0.2s;
+        }
+
+        /* Make window controls more visible */
+        .window-controls {
+            background: transparent;
+        }
+
+        .win-btn {
+            font-size: 14px;
+            background: rgba(255, 255, 255, 0.02);
+            margin-left: 1px;
+        }
+
+        .win-btn:hover {
+            background: rgba(255, 255, 255, 0.06);
+            color: white;
+        }
+
+        .win-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .win-btn.close:hover {
+            background: #e74c3c;
+        }
+
+        /* --- LAYOUT --- */
+        .app-body {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+
+        /* SIDEBAR */
+        .activity-bar {
+            width: 60px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-top: 15px;
+        }
+
+        .act-icon {
+            width: 45px;
+            height: 45px;
+            margin-bottom: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            font-size: 20px;
+            cursor: pointer;
+            transition: 0.2s;
+            border-radius: 10px;
+        }
+
+        .act-icon:hover {
+            color: white;
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .act-icon.active {
+            color: var(--accent);
+            background: rgba(176, 38, 255, 0.1);
+            box-shadow: 0 0 10px rgba(176, 38, 255, 0.1);
+        }
+
+        /* EXPLORER (Editor Mode) */
+        .explorer {
+            width: 250px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .explorer-header {
+            padding: 15px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-open {
+            background: transparent;
+            border: 1px dashed var(--text-muted);
+            color: var(--text-muted);
+            width: 90%;
+            margin: 0 auto 15px auto;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-open:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .file-list {
+            flex: 1;
+            padding: 0 10px;
+        }
+
+        .file-item {
+            padding: 8px 10px;
+            font-size: 13px;
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-radius: 4px;
+            margin-bottom: 2px;
+        }
+
+        .file-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .file-item.active {
+            background: rgba(176, 38, 255, 0.1);
+            color: var(--accent);
+        }
+
+        /* WORKSPACE */
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #13131f;
+            position: relative;
+        }
+
+        .tab-bar {
+            height: 40px;
+            background: var(--bg-header);
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-left: 10px;
+        }
+
+        .tab {
+            padding: 0 20px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1e1e2e;
+            font-size: 13px;
+            border-right: 1px solid var(--border);
+            border-top: 2px solid var(--accent);
+            color: white;
+        }
+
+        /* EDITOR & TERMINAL */
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        #editor-std,
+        #editor-interview {
+            flex: 1;
+            font-size: 15px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .terminal {
+            height: 150px;
+            background: #0a0a0a;
+            border-top: 1px solid var(--border);
+            padding: 15px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--success);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* --- MOCK INTERVIEW UI --- */
+        #mode-interview {
+            display: none;
+            flex: 1;
+            width: 100%;
+            position: relative;
+        }
+
+        /* LOBBY / PERMISSION SCREEN */
+        .lobby-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(13, 0, 26, 0.98);
+            z-index: 50;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .lobby-box {
+            background: var(--bg-panel);
+            padding: 40px;
+            border-radius: 20px;
+            border: 1px solid var(--accent);
+            text-align: center;
+            width: 500px;
+            box-shadow: 0 0 50px rgba(176, 38, 255, 0.1);
+        }
+
+        .cam-preview-large {
+            width: 100%;
+            height: 250px;
+            background: #000;
+            border-radius: 10px;
+            margin: 20px 0;
+            border: 2px solid var(--border);
+            object-fit: cover;
+        }
+
+        .cam-preview-large.active {
+            border-color: var(--success);
+        }
+
+        /* INTERVIEW LAYOUT */
+        .interview-layout {
+            display: flex;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* LEFT: CHAT & TASK */
+        .ai-sidebar {
+            width: 350px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .ai-header {
+            padding: 20px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-header);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .ai-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            background: var(--accent);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            color: white;
+            box-shadow: var(--accent-glow);
+        }
+
+        .chat-area {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .msg {
+            padding: 12px 15px;
+            border-radius: 12px;
+            font-size: 13px;
+            line-height: 1.5;
+            max-width: 90%;
+            animation: popIn 0.3s;
+        }
+
+        .msg.ai {
+            background: rgba(176, 38, 255, 0.1);
+            border: 1px solid var(--accent);
+            align-self: flex-start;
+            color: #fff;
+            border-bottom-left-radius: 2px;
+        }
+
+        .msg.user {
+            background: rgba(255, 255, 255, 0.05);
+            align-self: flex-end;
+            color: var(--text-muted);
+            border-bottom-right-radius: 2px;
+        }
+
+        .msg strong {
+            color: var(--accent);
+        }
+
+        .msg pre {
+            background: rgba(0, 0, 0, 0.3);
+            padding: 5px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+
+        .chat-controls {
+            padding: 15px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            flex-direction: column;
+            background: var(--bg-header);
+        }
+
+        /* RIGHT: CODE & CAM */
+        .code-zone {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* PROCTORING CAM */
+        .proctor-cam {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 140px;
+            height: 100px;
+            background: #000;
+            border-radius: 8px;
+            border: 2px solid var(--success);
+            z-index: 30;
+            object-fit: cover;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        .tracking-box {
+            position: absolute;
+            top: 16px;
+            right: 16px;
+            width: 140px;
+            height: 100px;
+            border: 2px dashed rgba(0, 242, 96, 0.25);
+            border-radius: 8px;
+            pointer-events: auto;
+            z-index: 29;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .status-badge {
+            position: absolute;
+            top: -30px;
+            right: 0;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 5px 10px;
+            border-radius: 4px;
+            font-size: 10px;
+            color: var(--success);
+            border: 1px solid var(--success);
+            z-index: 22;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .status-badge.alert {
+            color: var(--danger);
+            border-color: var(--danger);
+        }
+
+        /* BUTTONS */
+        .btn {
+            padding: 12px;
+            border-radius: 6px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.2s;
+            font-size: 13px;
+            width: 100%;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            box-shadow: var(--accent-glow);
+        }
+
+        .btn-primary:hover {
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--text-main);
+            margin-top: 5px;
+        }
+
+        .btn-secondary:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        .btn-danger {
+            background: var(--danger);
+            color: white;
+            margin-top: 5px;
+        }
+
+        @keyframes popIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        #fileInput {
+            display: none;
+        }
+
+        /* LeetCode-like question card & test cases */
+        .question-card {
+            padding: 16px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.02), rgba(255, 255, 255, 0.01));
+            border-bottom: 1px solid var(--border);
+            color: var(--text-main);
+            font-size: 13px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .question-content {
+            flex: 1;
+        }
+
+        .question-meta {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-end;
+            gap: 8px;
+        }
+
+        .difficulty {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .difficulty.easy {
+            background: rgba(0, 242, 96, 0.2);
+            color: var(--success);
+        }
+
+        .difficulty.medium {
+            background: rgba(241, 196, 15, 0.2);
+            color: var(--warning);
+        }
+
+        .difficulty.hard {
+            background: rgba(231, 76, 60, 0.2);
+            color: var(--danger);
+        }
+
+        .timer {
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+
+        .question-title {
+            font-weight: 700;
+            color: var(--accent);
+            margin-bottom: 6px;
+        }
+
+        .question-desc {
+            color: var(--text-muted);
+            margin-bottom: 8px;
+        }
+
+        .testcases-panel {
+            padding: 12px;
+            background: #0f0f16;
+            border-top: 1px solid var(--border);
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .testcase {
+            padding: 8px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.02);
+            display: flex;
+            gap: 8px;
+            align-items: center;
+            min-width: 220px;
+        }
+
+        .testcase.pass {
+            border: 1px solid rgba(0, 242, 96, 0.2);
+        }
+
+        .testcase.fail {
+            border: 1px solid rgba(231, 76, 60, 0.2);
+        }
+
+        .badge {
+            font-size: 12px;
+            padding: 4px 8px;
+            border-radius: 6px;
+            font-weight: 700;
+        }
+
+        .badge.pass {
+            background: rgba(0, 242, 96, 0.15);
+            color: var(--success);
+        }
+
+        .badge.fail {
+            background: rgba(231, 76, 60, 0.12);
+            color: var(--danger);
+        }
+
+        .badge.running {
+            background: rgba(241, 196, 15, 0.12);
+            color: var(--warning);
+        }
+
+        /* Toast notifications for warnings */
+        .toast-container {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            z-index: 9999;
+        }
+
+        .toast {
+            min-width: 240px;
+            background: rgba(20, 18, 28, 0.95);
+            color: var(--text-main);
+            padding: 12px 14px;
+            border-radius: 8px;
+            margin-top: 8px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.6);
+            border: 1px solid var(--border);
+            display: none;
+        }
+
+        .toast.show {
+            display: block;
+            animation: toastIn .28s ease;
+        }
+
+        .toast.warn {
+            border-color: var(--warning);
+        }
+
+        .toast.danger {
+            border-color: var(--danger);
+        }
+
+        @keyframes toastIn {
+            from {
+                transform: translateY(6px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="title-bar">
+        <span>TRACE CASUAL IDE</span>
+        <div class="window-controls">
+            <div class="win-btn" onclick="ipcRenderer.send('minimize-window')">&#9472;</div>
+            <div class="win-btn" onclick="ipcRenderer.send('maximize-window')">&#9633;</div>
+            <div class="win-btn close" onclick="ipcRenderer.send('close-window')">&#10005;</div>
+        </div>
+    </div>
+
+    <div class="app-body">
+
+        <div class="activity-bar">
+            <div class="act-icon active" id="nav-editor" onclick="switchMode('editor')" title="Code Editor">
+                <i class="fa-solid fa-code"></i>
+            </div>
+            <div class="act-icon" id="nav-interview" onclick="switchMode('interview')" title="AI Mock Interview">
+                <i class="fa-solid fa-user-tie"></i>
+            </div>
+
+            <div style="margin-top: auto;" class="act-icon" onclick="window.location.href='login.html'" title="Logout">
+                <i class="fa-solid fa-right-from-bracket" style="color:var(--danger)"></i>
+            </div>
+        </div>
+
+        <div id="mode-editor" style="display: flex; flex: 1;">
+            <div class="explorer">
+                <div class="explorer-header">Local Workspace</div>
+                <button class="btn-open" onclick="document.getElementById('fileInput').click()">
+                    <i class="fa-solid fa-folder-open"></i> Open File
+                </button>
+                <input type="file" id="fileInput" onchange="handleFile(this)">
+
+                <div class="explorer-header" style="margin-top:10px;">Open Files</div>
+                <div class="file-list" id="fileList">
+                    <div class="file-item active"><i class="fa-brands fa-java" style="color:#e67e22;"></i> Main.java
+                    </div>
+                </div>
+            </div>
+
+            <div class="workspace">
+                <div class="tab-bar">
+                    <div class="tab"><i class="fa-brands fa-java" style="color:#e67e22;"></i> <span
+                            id="fileName">Main.java</span></div>
+                    <div style="margin-left:auto; margin-right:15px; display:flex; gap:8px; align-items:center;">
+                        <input id="customInput" type="text" placeholder="Custom input (optional)"
+                            style="background:rgba(255,255,255,0.1); border:1px solid var(--border); color:var(--text-main); padding:4px 8px; border-radius:4px; width:150px;">
+                        <select id="langSelect"
+                            style="background:transparent; color:var(--text-main); border:1px solid var(--border); padding:6px; border-radius:6px;">
+                            <option value="java">Java</option>
+                            <option value="c">C</option>
+                            <option value="cpp">C++</option>
+                            <option value="python">Python</option>
+                        </select>
+                        <i class="fa-solid fa-file-pen" title="Rename file"
+                            style="cursor:pointer; color:var(--text-muted);" onclick="renameFile()"></i>
+                        <i class="fa-solid fa-play" style="color:var(--success); cursor:pointer;"
+                            onclick="runEditorCode()" title="Run"></i>
+                    </div>
+                </div>
+                <div class="editor-container">
+                    <div id="editor-std"></div>
+                    <div class="terminal" id="terminal-std">> Ready...</div>
+                </div>
+            </div>
+        </div>
+
+        <div id="mode-interview">
+
+            <div class="lobby-overlay" id="lobby">
+                <div class="lobby-box">
+                    <h2 style="color:var(--text-main); margin-bottom:10px;">Mock Interview Setup</h2>
+                    <p style="color:var(--text-muted); font-size:13px; margin-bottom:20px;">
+                        Ready to start the interview. Click below when you're set.
+                    </p>
+                    <button class="btn btn-primary" onclick="enterInterview()"
+                        style="margin:20px auto 0 auto; display:block;">I'm Ready. Start Interview.</button>
+                </div>
+            </div>
+
+            <div class="interview-layout">
+                <div class="ai-sidebar">
+                    <div class="ai-header">
+                        <div class="ai-avatar"><i class="fa-solid fa-robot"></i></div>
+                        <div>
+                            <div style="font-weight:600; color:white;">TRACE AI</div>
+                            <div style="font-size:11px; color:var(--success);">● Live Evaluator</div>
+                        </div>
+                    </div>
+                    <div class="chat-area" id="chatFeed">
+                    </div>
+                    <div class="chat-controls">
+                        <button class="btn btn-primary" id="btnSubmit" onclick="submitSolution()">Submit
+                            Solution</button>
+                        <button class="btn btn-secondary" id="btnNext" onclick="nextQuestion()"
+                            style="display:none;">Next Question ➡</button>
+                        <button class="btn btn-danger" id="btnEnd" onclick="endInterview()" style="display:none;">End
+                            Interview</button>
+                    </div>
+                </div>
+
+                <div class="code-zone">
+                    <div class="tab-bar" style="background:#13131f; display:flex; align-items:center;">
+                        <div class="tab" style="border-top:none; color:var(--accent);">Solution.java</div>
+                        <div style="margin-left:auto; margin-right:15px; display:flex; gap:8px; align-items:center;">
+                            <button class="btn btn-secondary" onclick="runTests()" title="Run Tests"
+                                style="width:auto; padding:8px 12px;">Run Tests</button>
+                            <i class="fa-solid fa-play" style="color:var(--success); cursor:pointer;"
+                                onclick="submitSolution()" title="Submit"></i>
+                            <i class="fa-solid fa-times" style="color:var(--danger); cursor:pointer;"
+                                onclick="endInterview()" title="Exit Interview"></i>
+                        </div>
+                    </div>
+
+                    <div class="question-card" id="questionCard">
+                        <div class="question-content">
+                            <div class="question-title" id="qTitle">Problem</div>
+                            <div class="question-desc" id="qDesc">Description</div>
+                        </div>
+                        <div class="question-meta">
+                            <div class="difficulty" id="qDifficulty">Easy</div>
+                            <div class="timer" id="interviewTimer">00:00</div>
+                        </div>
+                    </div>
+
+                    <div class="editor-container">
+                        <div id="editor-interview"></div>
+                    </div>
+
+                    <div class="testcases-panel" id="testcasesPanel" style="display:none;">
+                        <!-- Testcases will be injected here -->
+                    </div>
+
+                    <!-- Proctor camera removed per request -->
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <script>const { ipcRenderer } = require('electron');</script>
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+
+        // --- 1. SETUP & INIT ---
+        const userEmail = sessionStorage.getItem('userEmail');
+        if (!userEmail) window.location.href = 'login.html';
+
+        // Editors
+        let stdEditor = ace.edit("editor-std");
+        stdEditor.setTheme("ace/theme/twilight");
+        stdEditor.session.setMode("ace/mode/java");
+        stdEditor.setOptions({ fontSize: "15px", fontFamily: "JetBrains Mono", enableBasicAutocompletion: true });
+        stdEditor.setValue(`// Local Workspace\npublic class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello World");\n    }\n}`);
+
+        let intEditor = ace.edit("editor-interview");
+        intEditor.setTheme("ace/theme/twilight");
+        intEditor.session.setMode("ace/mode/java");
+        intEditor.setOptions({ fontSize: "16px", fontFamily: "JetBrains Mono" });
+
+        let protectionHandlers = {};
+
+        function enableInterviewProtections() {
+            protectionHandlers.contextmenu = e => e.preventDefault();
+            protectionHandlers.copy = e => e.preventDefault();
+            protectionHandlers.paste = e => e.preventDefault();
+
+            // Focus Loss (Alt+Tab) Protection
+            protectionHandlers.blur = () => {
+                showToast("⚠️ Alt+Tab Detected! Focus returned to interview.", "danger");
+                // Optional: Count warnings or auto-fail
+            };
+            protectionHandlers.visibility = () => {
+                if (document.hidden) {
+                    showToast("⚠️ You left the interview window!", "danger");
+                }
+            };
+
+            // --- USER REQUESTED FEATURE: Focus Simulation (Mouse Leave) ---
+            protectionHandlers.mouseleave = () => {
+                showToast("⚠️ Pay attention to the screen!", "warn"); // Simulation of gaze/focus tracking
+            };
+
+            document.addEventListener('contextmenu', protectionHandlers.contextmenu);
+            document.addEventListener('copy', protectionHandlers.copy);
+            document.addEventListener('paste', protectionHandlers.paste);
+            window.addEventListener('blur', protectionHandlers.blur);
+            document.addEventListener('visibilitychange', protectionHandlers.visibility);
+            document.addEventListener('mouseleave', protectionHandlers.mouseleave); // Track mouse exit
+
+            // Disable copy/paste in interview editor
+            intEditor.commands.removeCommand('copy');
+            intEditor.commands.removeCommand('paste');
+        }
+
+        function disableInterviewProtections() {
+            if (protectionHandlers.contextmenu) document.removeEventListener('contextmenu', protectionHandlers.contextmenu);
+            if (protectionHandlers.copy) document.removeEventListener('copy', protectionHandlers.copy);
+            if (protectionHandlers.paste) document.removeEventListener('paste', protectionHandlers.paste);
+            if (protectionHandlers.blur) window.removeEventListener('blur', protectionHandlers.blur);
+            if (protectionHandlers.visibility) document.removeEventListener('visibilitychange', protectionHandlers.visibility);
+            if (protectionHandlers.mouseleave) document.removeEventListener('mouseleave', protectionHandlers.mouseleave);
+
+            protectionHandlers = {};
+        }
+
+        // --- 2. NAVIGATION ---
+        window.switchMode = (mode) => {
+            document.querySelectorAll('.act-icon').forEach(el => el.classList.remove('active'));
+            document.getElementById('mode-editor').style.display = 'none';
+            document.getElementById('mode-interview').style.display = 'none';
+
+            if (mode === 'editor') {
+                document.getElementById('nav-editor').classList.add('active');
+                document.getElementById('mode-editor').style.display = 'flex';
+                disableInterviewProtections();
+            } else {
+                document.getElementById('nav-interview').classList.add('active');
+                document.getElementById('mode-interview').style.display = 'flex';
+                document.getElementById('lobby').style.display = 'flex'; // Reset Lobby
+                enableInterviewProtections();
+            }
+        };
+
+        // --- 3. STANDARD EDITOR LOGIC ---
+        window.handleFile = (input) => {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                stdEditor.setValue(e.target.result);
+                document.getElementById('fileName').innerText = file.name;
+                document.getElementById('fileList').innerHTML = `<div class="file-item active"><i class="fa-solid fa-file-code"></i> ${file.name}</div>`;
+                // Auto-detect language by extension
+                const ext = file.name.split('.').pop().toLowerCase();
+                const map = { 'java': 'java', 'c': 'c', 'cpp': 'cpp', 'cc': 'cpp', 'py': 'python', 'py3': 'python' };
+                const sel = document.getElementById('langSelect');
+                if (sel && map[ext]) sel.value = map[ext];
+            };
+            reader.readAsText(file);
+        };
+        window.renameFile = () => {
+            const cur = document.getElementById('fileName').innerText || 'Main.java';
+            const v = prompt('Filename:', cur);
+            if (v) document.getElementById('fileName').innerText = v;
+        };
+
+        window.runEditorCode = async () => {
+            const code = stdEditor.getValue();
+            const language = document.getElementById('langSelect') ? document.getElementById('langSelect').value : 'java';
+            const filename = document.getElementById('fileName').innerText || (language === 'java' ? 'Main.java' : language === 'c' ? 'main.c' : language === 'cpp' ? 'main.cpp' : 'script.py');
+            const input = document.getElementById('customInput') ? document.getElementById('customInput').value : '';
+            const term = document.getElementById('terminal-std');
+            term.innerText = '> Running...';
+
+            // Use main process runner
+            try {
+                const res = await ipcRenderer.invoke('run-code', { language, code, filename, input });
+                let out = '';
+                if (res.stdout) out += `> Output:\n${res.stdout}\n`;
+                if (res.stderr) out += `> Errors:\n${res.stderr}\n`;
+                out += `> Exit Code: ${res.code}`;
+                term.innerText = out;
+            } catch (err) {
+                term.innerText = '> Runner unavailable. Error: ' + err.message;
+            }
+        };
+
+        // --- 4. MOCK INTERVIEW LOGIC (THE "REAL AI" SIMULATION) ---
+        let questions = []; // Will be populated with AI-generated question
+        let qIdx = 0;
+        let interviewTimer = null;
+        let timerSeconds = 0;
+
+        // Camera handling removed - proctoring disabled per user request
+
+        // Timer functions
+        function startInterviewTimer() {
+            timerSeconds = 0;
+            updateTimerDisplay();
+            interviewTimer = setInterval(() => {
+                timerSeconds++;
+                updateTimerDisplay();
+            }, 1000);
+        }
+
+        function stopInterviewTimer() {
+            if (interviewTimer) {
+                clearInterval(interviewTimer);
+                interviewTimer = null;
+            }
+        }
+
+        function updateTimerDisplay() {
+            const mins = Math.floor(timerSeconds / 60);
+            const secs = timerSeconds % 60;
+            const display = document.getElementById('interviewTimer');
+            if (display) display.textContent = `${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
+        }
+
+        // Render question card and testcases UI
+        function renderQuestionCard(q) {
+            document.getElementById('qTitle').innerText = q.title;
+            document.getElementById('qDesc').innerText = q.description;
+            const diffEl = document.getElementById('qDifficulty');
+            diffEl.innerText = q.difficulty || 'Medium';
+            diffEl.className = `difficulty ${(q.difficulty || 'Medium').toLowerCase()}`;
+            renderTestcases(q);
+        }
+
+        function renderTestcases(q) {
+            const panel = document.getElementById('testcasesPanel');
+            panel.innerHTML = '';
+            (q.sampleTests || []).forEach((t, i) => {
+                const div = document.createElement('div');
+                div.className = 'testcase';
+                div.id = `tc-${i}`;
+                div.innerHTML = `<div style="flex:1;">${t.input}</div><div class="badge running">Pending</div>`;
+                panel.appendChild(div);
+            });
+            panel.style.display = 'flex';
+        }
+
+        function updateTestcaseStatus(i, status, msg) {
+            const el = document.getElementById(`tc-${i}`);
+            if (!el) return;
+            el.classList.remove('pass', 'fail');
+            const badge = el.querySelector('.badge') || document.createElement('div');
+            badge.className = 'badge';
+            if (status === 'pass') { el.classList.add('pass'); badge.classList.add('pass'); badge.innerText = 'PASS'; }
+            else if (status === 'fail') { el.classList.add('fail'); badge.classList.add('fail'); badge.innerText = 'FAIL'; }
+            else { badge.classList.add('running'); badge.innerText = 'RUNNING'; }
+            // replace or append
+            const old = el.querySelector('.badge');
+            if (old) old.remove();
+            el.appendChild(badge);
+            if (msg) el.title = msg;
+        }
+
+        // Lightweight, client-side simulated test runner
+        async function runTests() {
+            const q = questions[qIdx];
+            const testcases = q.sampleTests || [];
+            const panel = document.getElementById('testcasesPanel');
+            if (!panel || !testcases.length) return;
+
+            // Show running status
+            testcases.forEach((_, i) => updateTestcaseStatus(i, 'running'));
+
+            try {
+                // Evaluate the code
+                const response = await ipcRenderer.invoke("evaluate-interview", intEditor.getValue());
+                const results = response.tests;
+
+                // Update visual status for sample tests only
+                results.slice(0, testcases.length).forEach((result, i) => {
+                    updateTestcaseStatus(i, result.pass ? 'pass' : 'fail',
+                        result.pass ? '✅ Passed' : '❌ Failed');
+                });
+            } catch (err) {
+                console.error("Test evaluation error:", err);
+                // Show error status for all tests
+                testcases.forEach((_, i) => updateTestcaseStatus(i, 'fail', '❌ Evaluation error'));
+            }
+        }
+
+        // Toast notifications
+        function showToast(msg, type = 'warn', timeout = 3500) {
+            const containerId = 'toastContainer';
+            let container = document.getElementById(containerId);
+            if (!container) {
+                container = document.createElement('div');
+                container.id = containerId;
+                container.className = 'toast-container';
+                document.body.appendChild(container);
+            }
+            const t = document.createElement('div');
+            t.className = `toast ${type}`;
+            t.innerHTML = msg;
+            container.appendChild(t);
+            setTimeout(() => t.classList.add('show'), 20);
+            setTimeout(() => { t.classList.remove('show'); setTimeout(() => t.remove(), 300); }, timeout);
+        }
+
+        window.enterInterview = async () => {
+            document.getElementById('lobby').style.display = 'none';
+
+            // FIX: Force Editor Resize to ensure it renders text correctly
+            setTimeout(() => intEditor.resize(), 100);
+
+            // Load random question
+            addAiMessage("Loading a random coding problem...");
+            try {
+                const problem = await ipcRenderer.invoke("generate-interview-problem");
+                questions = [problem];
+                qIdx = 0;
+                addAiMessage("Problem ready! Good luck!");
+                loadQuestion(0);
+                startInterviewTimer();
+            } catch (err) {
+                addAiMessage("Failed to load problem. Please try again.");
+                return;
+            }
+        };
+
+        function loadQuestion(idx) {
+            qIdx = idx;
+            const q = questions[idx];
+            intEditor.setValue(q.starterCode);
+            intEditor.clearSelection();
+            renderQuestionCard(q);
+
+            // Reset interview controls
+            document.getElementById('btnSubmit').style.display = 'block';
+            document.getElementById('btnNext').style.display = 'none';
+            document.getElementById('btnEnd').style.display = 'none';
+        }
+
+        function addAiMessage(html) {
+            const chat = document.getElementById('chatFeed');
+            chat.innerHTML += `<div class="msg ai">${html}</div>`;
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        function addUserMessage(text) {
+            const chat = document.getElementById('chatFeed');
+            chat.innerHTML += `<div class="msg user">${text}</div>`;
+            chat.scrollTop = chat.scrollHeight;
+        }
+
+        // --- INTELLIGENT SUBMISSION CHECKER ---
+        window.submitSolution = async () => {
+            addUserMessage("I have submitted my solution.");
+            addAiMessage("Evaluating your solution. Please wait...");
+
+            // Run visual tests locally first
+            await runTests();
+
+            // Evaluate solution
+            try {
+                const response = await ipcRenderer.invoke("evaluate-interview", intEditor.getValue());
+                const results = response.tests;
+                let passCount = 0;
+                results.forEach(r => { if (r.pass) passCount++; });
+
+                if (passCount === results.length) {
+                    addAiMessage(`<b>✅ All tests passed!</b> ${passCount}/${results.length} test cases successful.`);
+                } else if (passCount > 0) {
+                    addAiMessage(`<b>⚠️ Partial success:</b> ${passCount}/${results.length} test cases passed. Some issues remain.`);
+                } else {
+                    addAiMessage(`<b>❌ No tests passed:</b> ${passCount}/${results.length} test cases successful. Review your solution.`);
+                }
+
+                // Get feedback
+                try {
+                    const feedback = await ipcRenderer.invoke("generate-feedback", { code: intEditor.getValue(), results, problem: questions[qIdx] });
+                    addAiMessage(`<b>Feedback:</b> ${feedback}`);
+                } catch (feedbackErr) {
+                    addAiMessage("Feedback system temporarily unavailable.");
+                }
+            } catch (err) {
+                console.error("Evaluation error:", err);
+                addAiMessage("❌ Evaluation failed. Please check your code syntax and try again.");
+            }
+
+            document.getElementById('btnNext').style.display = 'block';
+            document.getElementById('btnEnd').style.display = 'block';
+        };
+
+
+        window.nextQuestion = async () => {
+            addUserMessage("Next question, please.");
+            addAiMessage("Loading another random problem...");
+            try {
+                const problem = await ipcRenderer.invoke("generate-interview-problem");
+                questions = [problem];
+                qIdx = 0;
+                setTimeout(() => loadQuestion(0), 800);
+            } catch (err) {
+                addAiMessage("Failed to load next problem. Please try again.");
+            }
+        };
+
+        window.endInterview = () => {
+            // Camera already removed; simply finish interview
+            alert("Interview Finished.");
+            switchMode('editor');
+        };
+
+        // Proctoring removed per user request (no warnings or camera monitoring)
+
+    </script>
+</body>
+
+</html>

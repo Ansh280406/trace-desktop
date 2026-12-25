@@ -1,0 +1,38 @@
+{
+  "name": "trace-desktop",
+  "version": "1.0.0",
+  "description": "Time-Resolved Analysis & Coding Evaluation System for Offline Exams",
+  "main": "main.js",
+  "scripts": {
+  "start": "electron .",
+  "test": "playwright test",
+  "test:report": "playwright show-report"
+},
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ansh280406/trace-desktop.git"
+  },
+  "keywords": [
+    "electron",
+    "education",
+    "security",
+    "offline",
+    "recording"
+  ],
+  "author": "Ansh Mehta",
+  "license": "ISC",
+  "bugs": {
+    "url": "https://github.com/Ansh280406/trace-desktop/issues"
+  },
+  "homepage": "https://github.com/Ansh280406/trace-desktop#readme",
+  "dependencies": {
+    "dotenv": "^17.2.3",
+    "electron": "^39.2.7",
+    "firebase": "^12.7.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.58.2",
+    "@types/node": "^25.2.3",
+    "playwright": "^1.58.2"
+  }
+}

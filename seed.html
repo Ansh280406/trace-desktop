@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <title>TRACE - Data Seeder</title>
+</head>
+<body>
+    <h1>Database Population Tool</h1>
+    <p>Click below to generate 1,000 Java Coding Problems in your Firebase.</p>
+    <button onclick="generateData()" style="padding:20px; font-size:20px; background:green; color:white;">GENERATE 1000 QUESTIONS</button>
+    <div id="status">Waiting...</div>
+
+    <script>
+        const { initializeApp } = require("firebase/app");
+        const { getFirestore, collection, addDoc, writeBatch, doc } = require("firebase/firestore");
+
+        const firebaseConfig = {
+            apiKey: process.env.FIREBASE_API_KEY,
+            authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+            projectId: process.env.FIREBASE_PROJECT_ID,
+            storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+            messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+            appId: process.env.FIREBASE_APP_ID
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const topics = ["Basic I/O", "Loops", "Arrays", "Strings", "Math", "Logic"];
+        const difficulties = ["Easy", "Medium", "Hard"];
+        
+        // Templates to generate "fake" real questions
+        const templates = [
+            { t: "Write a program to print the sum of two numbers.", in: "10 20", out: "30" },
+            { t: "Print the factorial of N.", in: "5", out: "120" },
+            { t: "Check if the number is Prime.", in: "7", out: "True" },
+            { t: "Reverse the given string.", in: "hello", out: "olleh" },
+            { t: "Find the maximum element in an array.", in: "1 5 3 9 2", out: "9" },
+            { t: "Count vowels in a string.", in: "education", out: "5" },
+            { t: "Print the Fibonacci series up to N.", in: "5", out: "0 1 1 2 3" }
+        ];
+
+        async function generateData() {
+            const status = document.getElementById('status');
+            status.innerText = "Generating... DO NOT CLOSE.";
+            
+            // Batch writes are limited to 500, so we do chunks
+            const batchSize = 400; 
+            let count = 0;
+
+            for(let i=0; i < 1200; i++) {
+                const topic = topics[Math.floor(Math.random() * topics.length)];
+                const diff = difficulties[Math.floor(Math.random() * difficulties.length)];
+                const template = templates[Math.floor(Math.random() * templates.length)];
+                
+                // Create unique variation
+                const qData = {
+                    title: `${template.t} (Var ${i+1})`,
+                    desc: `Write a Java program that takes standard input and produces standard output. ${template.t}`,
+                    topic: topic,
+                    difficulty: diff,
+                    teacherEmail: "system@trace.com", // Mark as system generated
+                    type: "coding",
+                    sampleIn: template.in,
+                    sampleOut: template.out,
+                    testCases: [
+                        { input: template.in, output: template.out },
+                        { input: "0", output: "0" } // Dummy hidden case
+                    ],
+                    createdAt: new Date()
+                };
+
+                await addDoc(collection(db, "questions"), qData);
+                count++;
+                if(count % 50 === 0) status.innerText = `Generated ${count} questions...`;
+            }
+
+            status.innerText = "DONE! 1200 Questions Added.";
+            alert("Database Populated Successfully!");
+        }
+    </script>
+</body>
+</html>

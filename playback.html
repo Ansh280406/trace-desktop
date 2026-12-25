@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>T.R.A.C.E. - Examiner Dashboard</title>
+    <style>
+        /* BASE THEME */
+        body { 
+            background: #1e1e1e; 
+            color: white; 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; 
+            display: flex; 
+            flex-direction: column; 
+            height: 100vh; 
+            margin: 0; 
+            overflow: hidden;
+        }
+        
+        /* TOP BAR: Controls */
+        #controls { 
+            padding: 15px 20px; 
+            background: #252526; 
+            border-bottom: 1px solid #333; 
+            display: flex; 
+            gap: 15px; 
+            align-items: center; 
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        /* BUTTONS */
+        button { 
+            padding: 8px 15px; 
+            cursor: pointer; 
+            font-weight: 600; 
+            border-radius: 3px; 
+            border: none;
+            transition: all 0.2s;
+        }
+        #btn-load { background: #3c3c3c; color: #fff; border: 1px solid #555; }
+        #btn-load:hover { background: #4a4a4a; }
+
+        #btn-play { background: #007acc; color: white; }
+        #btn-play:hover { background: #005f9e; }
+        #btn-play:disabled { background: #333; color: #666; cursor: not-allowed; }
+
+        #btn-reset { background: #333; color: #aaa; }
+        #btn-reset:hover { background: #444; color: white; }
+
+        /* NEW EXPORT BUTTON STYLE */
+        #btn-export { background: #28a745; color: white; margin-left: auto; }
+        #btn-export:hover { background: #218838; }
+
+        #file-display { color: #888; font-style: italic; font-size: 13px; margin-left: 10px; }
+
+        /* MAIN LAYOUT: Split Screen */
+        #dashboard-grid {
+            display: flex;
+            flex: 1; 
+            height: 100%;
+        }
+
+        /* LEFT: The Code Replay */
+        #replay-screen { 
+            flex: 2; 
+            padding: 25px; 
+            font-family: 'Consolas', 'Courier New', monospace; 
+            font-size: 16px; 
+            white-space: pre-wrap; 
+            color: #d4d4d4; 
+            background: #1e1e1e;
+            overflow-y: auto;
+            line-height: 1.5;
+            border-right: 1px solid #333;
+        }
+        
+        /* RIGHT: The Analytics Panel */
+        #analytics-panel { 
+            flex: 1; 
+            background: #181818; 
+            padding: 20px; 
+            display: flex; 
+            flex-direction: column; 
+            gap: 20px;
+            overflow-y: auto;
+            border-left: 1px solid #000;
+        }
+
+        /* ANALYTICS CARDS */
+        .card {
+            background: #252526;
+            padding: 15px;
+            border-radius: 6px;
+            border: 1px solid #333;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.2);
+        }
+
+        .card h4 { 
+            margin: 0 0 10px 0; 
+            color: #aaa; 
+            font-size: 11px; 
+            letter-spacing: 1px;
+            text-transform: uppercase; 
+        }
+
+        .big-number { 
+            font-size: 32px; 
+            font-weight: bold; 
+            color: #fff; 
+            margin-bottom: 5px;
+        }
+
+        .sub-text { font-size: 12px; color: #666; }
+
+        #chart-container { position: relative; height: 180px; width: 100%; }
+
+        /* SCROLLBAR STYLING */
+        ::-webkit-scrollbar { width: 10px; }
+        ::-webkit-scrollbar-track { background: #1e1e1e; }
+        ::-webkit-scrollbar-thumb { background: #444; border-radius: 5px; }
+
+        /* --- PDF PRINT STYLES --- */
+        @media print {
+            body { background: white; color: black; height: auto; overflow: visible; }
+            #controls { display: none !important; } /* Hide buttons */
+            #dashboard-grid { display: block; } 
+            
+            #replay-screen { 
+                border: 1px solid #ccc; 
+                color: black; 
+                background: white; 
+                height: auto; 
+                white-space: pre-wrap;
+            }
+            
+            #analytics-panel { 
+                border: none; 
+                background: white; 
+                color: black; 
+                display: flex;
+                flex-direction: row; 
+                flex-wrap: wrap;
+                overflow: visible;
+            }
+
+            .card { 
+                border: 1px solid #ddd; 
+                background: #f9f9f9; 
+                width: 45%; 
+                margin: 10px;
+                box-shadow: none;
+            }
+            
+            .big-number { color: #000; }
+            #chart-container { height: 300px; width: 500px; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="controls">
+        <button id="btn-load">📂 LOAD SESSION</button>
+        <span id="file-display">No file loaded</span>
+        
+        <div style="width: 1px; height: 25px; background: #444; margin: 0 15px;"></div>
+        
+        <button id="btn-play" disabled>▶ PLAY</button>
+        <button id="btn-reset" disabled>⏮ RESET</button>
+
+        <button id="btn-export">📄 EXPORT PDF</button>
+        
+        <div style="display: none;">
+            <span id="stat-keys">0</span>
+            <span id="stat-back">0</span>
+            <span id="stat-paste">0</span>
+        </div>
+    </div>
+
+    <div id="dashboard-grid">
+        <div id="replay-screen">// Code playback will appear here...</div>
+        <div id="analytics-panel">
+            <div class="card">
+                <h4>Hesitation Index</h4>
+                <div id="val-hesitation" class="big-number">0%</div>
+                <div class="sub-text">Percentage of time spent idle vs. typing.</div>
+            </div>
+            <div class="card">
+                <h4>Integrity Score</h4>
+                <div id="val-integrity" class="big-number" style="color: #28a745;">100/100</div>
+                <div class="sub-text">Based on Paste Events & Tab Switches.</div>
+            </div>
+            <div class="card">
+                <h4>Typing Rhythm</h4>
+                <div id="chart-container">
+                    <canvas id="rhythmChart"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="playback.js"></script>
+</body>
+</html>

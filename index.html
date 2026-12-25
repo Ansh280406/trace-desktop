@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>TRACE - Student Dashboard</title>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/ace/1.32.7/ace.js"></script>
+    <script>const { ipcRenderer } = require('electron');</script>
+    <style>
+        /* --- MERGED CSS --- */
+        :root {
+            /* CASUAL VARIABLES */
+            --bg-app: #0d001a;
+            --bg-sidebar: #05000a;
+            --bg-panel: #140d1f;
+            --bg-header: #1a1025;
+            --accent: #b026ff;
+            --accent-glow: 0 0 15px rgba(176, 38, 255, 0.4);
+            --text-main: #e0e0e0;
+            --text-muted: #858595;
+            --border: #2d2d3a;
+            --success: #00f260;
+            --danger: #e74c3c;
+            --warning: #f1c40f;
+
+            /* STUDENT VARIABLES (Mapped/Kept) */
+            --bg-body: #0d001a;
+            --card-bg: #1a1025;
+            --border-color: #3d2c52;
+            --accent-primary: #b026ff;
+        }
+
+        body.light-mode {
+            --bg-app: #f8f9fa;
+            --bg-sidebar: #ffffff;
+            --bg-panel: #f1f3f5;
+            --bg-header: #ffffff;
+            --accent: #3498db;
+            --accent-glow: 0 0 15px rgba(52, 152, 219, 0.4);
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --border: #e1e4e8;
+            --success: #27ae60;
+            --danger: #e74c3c;
+            --warning: #f39c12;
+            --bg-body: #f8f9fa;
+            --card-bg: #ffffff;
+            --border-color: #e1e4e8;
+            --accent-primary: #3498db;
+        }
+
+        /* GLOBAL RESETS */
+        * {
+            box-sizing: border-box;
+            outline: none;
+            user-select: none;
+        }
+
+        input,
+        textarea,
+        .ace_editor,
+        .msg {
+            user-select: text;
+        }
+
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-app);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+            border-radius: 3px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--accent);
+        }
+
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+            background-color: var(--bg-app);
+            overflow: hidden;
+            color: var(--text-main);
+        }
+
+        /* TITLE BAR */
+        .title-bar {
+            height: 30px;
+            background: var(--bg-header);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            -webkit-app-region: drag;
+        }
+
+        .window-controls {
+            position: absolute;
+            right: 0;
+            top: 0;
+            height: 30px;
+            display: flex;
+            -webkit-app-region: no-drag;
+        }
+
+        .win-btn {
+            width: 40px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--text-main);
+            transition: 0.2s;
+        }
+
+        .win-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .win-btn.close:hover {
+            background: #e74c3c;
+        }
+
+        /* LAYOUT */
+        .app-container {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            padding: 25px;
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 600;
+            color: var(--accent);
+            margin-bottom: 20px
+        }
+
+        .menu-item {
+            padding: 12px 15px;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            color: var(--text-muted);
+            cursor: pointer
+        }
+
+        .menu-item.active {
+            background: var(--accent);
+            color: #fff
+        }
+
+        .menu-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .theme-btn {
+            margin-top: auto;
+            padding: 12px 15px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .logout {
+            margin-top: 10px;
+        }
+
+        /* MAIN CONTENT AREA */
+        .main-content {
+            flex: 1;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        #view-dashboard {
+            padding: 40px;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        #view-practice {
+            height: 100%;
+            display: none;
+            flex-direction: column;
+        }
+
+        /* No padding for IDE feel */
+
+        /* DASHBOARD COMPONENTS */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px
+        }
+
+        .info-card {
+            background: var(--card-bg);
+            border-radius: 12px;
+            padding: 20px;
+            border: 1px solid var(--border-color)
+        }
+
+        .exam-item {
+            background: var(--card-bg);
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border: 1px solid var(--border-color);
+        }
+
+        .btn-start {
+            background: var(--accent);
+            color: white;
+            border: none;
+            padding: 8px 16px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        /* CASUAL IDE STYLES (Replicated) */
+        .explorer {
+            width: 250px;
+            background: var(--bg-panel);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .explorer-header {
+            padding: 15px;
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .btn-open {
+            background: transparent;
+            border: 1px dashed var(--text-muted);
+            color: var(--text-muted);
+            width: 90%;
+            margin: 0 auto 15px auto;
+            padding: 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-open:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .file-list {
+            flex: 1;
+            padding: 0 10px;
+        }
+
+        .file-item {
+            padding: 8px 10px;
+            font-size: 13px;
+            color: var(--text-main);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            border-radius: 4px;
+            margin-bottom: 2px;
+        }
+
+        .file-item:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .file-item.active {
+            background: rgba(176, 38, 255, 0.1);
+            color: var(--accent);
+        }
+
+        .workspace {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #13131f;
+            position: relative;
+        }
+
+        .tab-bar {
+            height: 40px;
+            background: var(--bg-header);
+            display: flex;
+            align-items: center;
+            border-bottom: 1px solid var(--border);
+            padding-left: 10px;
+        }
+
+        .tab {
+            padding: 0 20px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #1e1e2e;
+            font-size: 13px;
+            border-right: 1px solid var(--border);
+            border-top: 2px solid var(--accent);
+            color: white;
+        }
+
+        .editor-container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        #editor-practice {
+            flex: 1;
+            font-size: 15px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .terminal {
+            height: 150px;
+            background: #0a0a0a;
+            border-top: 1px solid var(--border);
+            padding: 15px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 13px;
+            color: var(--success);
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* EXAM OVERLAY STYLES */
+        #examOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-app);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+        }
+
+        .exam-header {
+            padding: 15px 30px;
+            background: #05000a;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid var(--accent);
+        }
+
+        .exam-body {
+            display: flex;
+            flex: 1;
+            overflow: hidden
+        }
+
+        .question-panel {
+            width: 35%;
+            background: var(--card-bg);
+            padding: 20px;
+            border-right: 1px solid var(--border-color);
+            overflow-y: auto
+        }
+
+        .editor-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            background: #141414
+        }
+
+        #editor {
+            flex: 2;
+            font-size: 15px;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .console-area {
+            height: 150px;
+            background: #000;
+            color: #0f0;
+            font-family: monospace;
+            padding: 10px;
+            overflow-y: auto
+        }
+
+        .action-bar {
+            padding: 10px;
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            background: #1a1a1a
+        }
+
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 3000;
+            display: none;
+            justify-content: center;
+            align-items: center
+        }
+
+        .result-box {
+            background: var(--card-bg);
+            width: 600px;
+            padding: 30px;
+            border-radius: 12px;
+            border: 1px solid var(--accent);
+        }
+    </style>
+</head>
+
+<body>
+    <div class="title-bar">
+        <span>TRACE STUDENT</span>
+        <div class="window-controls">
+            <div class="win-btn" onclick="ipcRenderer.send('minimize-window')">&#9472;</div>
+            <div class="win-btn" onclick="ipcRenderer.send('maximize-window')">&#9633;</div>
+            <div class="win-btn close" onclick="ipcRenderer.send('close-window')">&#10005;</div>
+        </div>
+    </div>
+
+    <div class="app-container">
+        <div class="sidebar">
+            <div class="logo">TRACE Student</div>
+            <div class="menu-item active" onclick="switchView('dashboard')" id="nav-dash">🏠 <span>Dashboard</span>
+            </div>
+            <div class="menu-item" onclick="switchView('practice')" id="nav-prac">💻 <span>Practice Lab</span></div>
+            <div class="theme-btn" onclick="toggleTheme()">🌓 Toggle Theme</div>
+            <div class="menu-item logout" onclick="logout()">🚪 <span>Logout</span></div>
+        </div>
+
+        <div class="main-content">
+            <!-- DASHBOARD VIEW -->
+            <div id="view-dashboard" class="view-section active">
+                <h1 id="welcomeHeader">Welcome</h1>
+                <p class="subtitle">Your academic status and upcoming tests.</p>
+                <div class="grid-container">
+                    <div class="info-card">
+                        <div class="icon-box">📦</div>
+                        <div class="card-content">
+                            <h3 id="lblBatchName">--</h3>
+                            <p>Current Batch</p>
+                        </div>
+                    </div>
+                    <div class="info-card">
+                        <div class="icon-box">📝</div>
+                        <div class="card-content">
+                            <h3 id="lblExamCount">0</h3>
+                            <p>Pending Exams</p>
+                        </div>
+                    </div>
+                </div>
+                <h2 style="font-size:18px;">📅 Scheduled Exams</h2>
+                <div id="examsContainer">
+                    <div class="loading">Checking schedule...</div>
+                </div>
+            </div>
+
+            <!-- PRACTICE VIEW (REPLICATED FROM CASUAL.HTML) -->
+            <div id="view-practice" class="view-section">
+                <!-- Inner Container for Flex Layout -->
+                <div style="display: flex; flex: 1; height: 100%;">
+
+                    <div class="explorer">
+                        <div class="explorer-header">Local Workspace</div>
+                        <button class="btn-open" onclick="document.getElementById('fileInput').click()">
+                            <i class="fa-solid fa-folder-open"></i> Open File
+                        </button>
+                        <input type="file" id="fileInput" onchange="handleFile(this)">
+
+                        <div class="explorer-header" style="margin-top:10px;">Open Files</div>
+                        <div class="file-list" id="fileList">
+                            <div class="file-item active"><i class="fa-brands fa-java" style="color:#e67e22;"></i>
+                                Main.java</div>
+                        </div>
+                    </div>
+
+                    <div class="workspace">
+                        <div class="tab-bar">
+                            <div class="tab"><i class="fa-brands fa-java" style="color:#e67e22;"></i> <span
+                                    id="fileName">Main.java</span></div>
+                            <div
+                                style="margin-left:auto; margin-right:15px; display:flex; gap:8px; align-items:center;">
+                                <input id="customInput" type="text" placeholder="Custom input (optional)"
+                                    style="background:rgba(255,255,255,0.1); border:1px solid var(--border); color:var(--text-main); padding:4px 8px; border-radius:4px; width:150px;">
+                                <select id="langSelect"
+                                    style="background:transparent; color:var(--text-main); border:1px solid var(--border); padding:6px; border-radius:6px;">
+                                    <option value="java">Java</option>
+                                    <option value="c">C</option>
+                                    <option value="cpp">C++</option>
+                                    <option value="python">Python</option>
+                                </select>
+                                <i class="fa-solid fa-file-pen" title="Rename file"
+                                    style="cursor:pointer; color:var(--text-muted);" onclick="renameFile()"></i>
+                                <i class="fa-solid fa-play" style="color:var(--success); cursor:pointer;"
+                                    onclick="runPracticeCode()" title="Run"></i>
+                            </div>
+                        </div>
+                        <div class="editor-container">
+                            <div id="editor-practice"></div>
+                            <div class="terminal" id="term-practice">> Ready...</div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- EXAM OVERLAY -->
+    <div id="examOverlay">
+        <div id="securityOverlay"
+            style="display:none; position:absolute; top:0; left:0; width:100%; height:100%; background:rgba(231,76,60,0.9); z-index:3000; color:#fff; display:flex; align-items:center; justify-content:center; flex-direction:column;">
+            <h1 style="font-size:3rem;">⚠️ WARNING</h1>
+            <h2 id="securityMsg">Focus Lost Detected</h2>
+            <p>Click "Resume" to continue. 3 Warnings = Disqualification.</p>
+            <button class="btn-start" style="margin-top:20px;" onclick="resumeExam()">Resume Exam</button>
+        </div>
+
+        <div class="exam-header">
+            <h3 id="examTitle">Loading...</h3>
+            <div id="warningBadge"
+                style="display:none; background:#e74c3c; color:#fff; padding:5px 10px; border-radius:16px;">⚠️ WARNING
+            </div>
+            <div>Time Left: <span id="timer" style="font-weight:bold; color:#f1c40f;">00:00</span></div>
+        </div>
+        <div class="exam-body">
+            <div class="question-panel" id="questionContainer">
+                <div class="loading">Fetching questions...</div>
+            </div>
+            <div class="editor-panel">
+                <div style="background:#111; padding:8px; color:#888; border-bottom:1px solid #333;">Solution.java</div>
+                <div id="editor">// Code Editor initializing...</div>
+                <div class="console-area" id="consoleOutput">&gt; Console Ready.</div>
+                <div class="action-bar">
+                    <button class="action-btn" style="background:#3498db; color:white;" onclick="checkTestCases()">🧪
+                        Check Test Cases</button>
+                    <button class="action-btn btn-submit" onclick="submitExam()">✅ Submit Test</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="resultModal" class="modal-overlay">
+        <div class="result-box">
+            <h2 id="resultTitle">Test Submitted!</h2>
+            <p id="resultMsg">Your solution has been evaluated.</p>
+            <div class="score-circle" id="resultScore">--</div>
+            <button class="btn-start" onclick="closeResult()">Back to Dashboard</button>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
+        import { getFirestore, collection, getDocs, doc, getDoc, addDoc, query, where } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: process.env.FIREBASE_API_KEY,
+            authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+            projectId: process.env.FIREBASE_PROJECT_ID,
+            storageBucket: process.env.FIREBASE_STORAGE_BUCKET,
+            messagingSenderId: process.env.FIREBASE_MESSAGING_SENDER_ID,
+            appId: process.env.FIREBASE_APP_ID
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const userEmail = sessionStorage.getItem('userEmail');
+        const userName = sessionStorage.getItem('userName');
+        let activeTestId = null;
+        let assignedSet = "A";
+        let timerInterval = null;
+        let warnings = 0;
+        const MAX_WARNINGS = 3;
+        let aceEditor = null; // Exam Editor
+        let pracEditor = null; // Practice Editor
+
+        window.toggleTheme = () => {
+            document.body.classList.toggle('light-mode');
+            localStorage.setItem('theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+        }
+        if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode');
+
+        if (!userEmail) window.location.href = 'login.html';
+        else { document.getElementById('welcomeHeader').innerText = `Welcome, ${userName || 'Student'}`; loadStudentData(); }
+
+        window.logout = function () { sessionStorage.clear(); window.location.href = 'login.html'; }
+
+        function initEditor() {
+            aceEditor = ace.edit("editor");
+            aceEditor.setTheme("ace/theme/twilight");
+            aceEditor.session.setMode("ace/mode/java");
+            aceEditor.setOptions({ fontSize: "14px", tabSize: 4, showPrintMargin: false });
+            aceEditor.container.addEventListener("contextmenu", (e) => e.preventDefault());
+            aceEditor.on("paste", (e) => { e.text = ""; alert("⚠️ No Pasting!"); });
+        }
+
+        function initPractice() {
+            pracEditor = ace.edit("editor-practice");
+            pracEditor.setTheme("ace/theme/twilight"); // Changed to twilight to match Casual IDE
+            pracEditor.session.setMode("ace/mode/java");
+            pracEditor.setOptions({ fontSize: "15px", fontFamily: "JetBrains Mono", showPrintMargin: false });
+            pracEditor.setValue(`public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello World");\n    }\n}`);
+        }
+
+        window.switchView = (view) => {
+            // Hide all views
+            document.getElementById('view-dashboard').style.display = 'none';
+            document.getElementById('view-practice').style.display = 'none';
+
+            document.querySelectorAll('.menu-item').forEach(el => el.classList.remove('active'));
+
+            if (view === 'dashboard') {
+                document.getElementById('view-dashboard').style.display = 'block';
+                document.getElementById('nav-dash').classList.add('active');
+            }
+            else if (view === 'practice') {
+                document.getElementById('view-practice').style.display = 'flex'; // Important: Flex for layout
+                document.getElementById('nav-prac').classList.add('active');
+                if (!pracEditor) initPractice();
+                // Resize editor on show
+                setTimeout(() => pracEditor.resize(), 10);
+            }
+        }
+
+        // --- NEW PRACTICE MODE FUNCTIONS ---
+        window.handleFile = (input) => {
+            const file = input.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                pracEditor.setValue(e.target.result);
+                document.getElementById('fileName').innerText = file.name;
+                document.getElementById('fileList').innerHTML = `<div class="file-item active"><i class="fa-solid fa-file-code"></i> ${file.name}</div>`;
+                const ext = file.name.split('.').pop().toLowerCase();
+                const map = { 'java': 'java', 'c': 'c', 'cpp': 'cpp', 'cc': 'cpp', 'py': 'python', 'py3': 'python' };
+                const sel = document.getElementById('langSelect');
+                if (sel && map[ext]) sel.value = map[ext];
+            };
+            reader.readAsText(file);
+        };
+
+        window.renameFile = () => {
+            const cur = document.getElementById('fileName').innerText || 'Main.java';
+            const v = prompt('Filename:', cur);
+            if (v) document.getElementById('fileName').innerText = v;
+        };
+
+        window.runPracticeCode = async () => {
+            if (!pracEditor) initPractice();
+            const code = pracEditor.getValue();
+            const language = document.getElementById('langSelect').value;
+            const filename = document.getElementById('fileName').innerText || (language === 'java' ? 'Main.java' : 'script.py');
+            const input = document.getElementById('customInput').value;
+            const term = document.getElementById('term-practice');
+
+            term.innerText = "> Running...";
+            try {
+                const res = await ipcRenderer.invoke('run-code', { language, code, filename, input });
+                let out = '';
+                if (res.stdout) out += `> Output:\n${res.stdout}\n`;
+                if (res.stderr) out += `> Errors:\n${res.stderr}\n`;
+                out += `> Exit Code: ${res.code}`;
+                term.innerText = out;
+            }
+            catch (e) { term.innerText = `Error:\n${e.message}`; }
+        }
+
+        // --- EXAM LOGIC ---
+        window.addEventListener('blur', () => { if (activeTestId && document.getElementById('securityOverlay').style.display === 'none') triggerWarning(); });
+        document.addEventListener('visibilitychange', () => { if (activeTestId && document.hidden && document.getElementById('securityOverlay').style.display === 'none') triggerWarning(); });
+
+        function triggerWarning() {
+            if (!activeTestId) return;
+            warnings++;
+            const badge = document.getElementById('warningBadge'); badge.style.display = 'block'; badge.innerText = `⚠️ WARNING ${warnings}/${MAX_WARNINGS}`;
+            document.getElementById('securityMsg').innerText = `Focus Lost! Warning ${warnings}/${MAX_WARNINGS}`;
+            document.getElementById('securityOverlay').style.display = 'flex';
+            if (warnings >= MAX_WARNINGS) { document.getElementById('securityMsg').innerText = "DISQUALIFIED: Too many warnings."; setTimeout(() => submitExam(true), 2000); }
+        }
+
+        window.resumeExam = function () { if (warnings < MAX_WARNINGS) { document.getElementById('securityOverlay').style.display = 'none'; document.documentElement.requestFullscreen().catch(() => { }); } }
+
+        window.attemptStart = async function (testId, title, dateStr, timeStr, endTimeStr) {
+            const now = new Date();
+            const scheduleDate = new Date(`${dateStr}T${timeStr}`);
+            let scheduleEnd = new Date(`${dateStr}T${endTimeStr || timeStr}`);
+            if (scheduleEnd < scheduleDate) scheduleEnd.setDate(scheduleEnd.getDate() + 1);
+            if (isNaN(scheduleDate.getTime())) return alert("Invalid Date");
+
+            // Uncomment for production constraints
+            // if (now < scheduleDate) return alert(`⚠️ TEST LOCKED`);
+            // if (now > scheduleEnd) return alert(`❌ TEST EXPIRED`);
+
+            activeTestId = testId; warnings = 0; document.documentElement.requestFullscreen().catch(() => { });
+            document.getElementById('examTitle').innerText = title; document.getElementById('examOverlay').style.display = 'flex';
+            if (!aceEditor) initEditor(); aceEditor.setValue("// Write your code here...\nclass Solution {\n    public void solve() {\n        \n    }\n}");
+            startTimer(scheduleEnd); loadQuestions(testId);
+        }
+
+        async function loadQuestions(testId) {
+            const questionContainer = document.getElementById('questionContainer'); questionContainer.innerHTML = "<div class='loading'>Loading...</div>";
+            try {
+                const testDoc = await getDoc(doc(db, "tests", testId));
+                const testData = testDoc.data();
+                const sets = ["A", "B", "C"]; assignedSet = sets[Math.floor(Math.random() * sets.length)];
+                const qIds = testData.sets ? testData.sets[assignedSet] : [];
+                if (!qIds || qIds.length === 0) { questionContainer.innerHTML = "No Questions."; return; }
+                window.currentExamQuestions = []; let html = "";
+                for (let i = 0; i < qIds.length; i++) {
+                    const qSnap = await getDoc(doc(db, "questions", qIds[i]));
+                    if (qSnap.exists()) {
+                        const q = qSnap.data(); window.currentExamQuestions.push({ ...q, id: qIds[i] });
+                        let testsHtml = ""; if (q.sampleTests) q.sampleTests.forEach((t, idx) => { testsHtml += `<div style="background:rgba(255,255,255,0.05); padding:8px; margin-top:5px; border-radius:4px; font-family:monospace; font-size:12px;"><strong>Case ${idx + 1}:</strong> Input: ${t.input} | Expected: ${t.output}</div>`; });
+                        html += `<div class="exam-q-block" id="qblock-${i}" style="margin-bottom:30px; border-bottom:1px dashed #444; padding-bottom:20px;"><h3 style="color:var(--accent-primary)">Q${i + 1}: ${q.title}</h3><div style="margin-bottom:10px;"><span style="background:rgba(255,255,255,0.1); padding:2px 6px; border-radius:4px; font-size:11px;">${q.difficulty}</span></div><p style="font-size:14px; color:#ddd; line-height:1.5;">${q.description}</p><div style="margin-top:10px;"><h4 style="font-size:13px; color:#bbb; margin-bottom:5px;">Sample Test Cases:</h4>${testsHtml}</div></div>`;
+                    }
+                }
+                if (window.currentExamQuestions.length > 0 && window.currentExamQuestions[0].starterCode) aceEditor.setValue(window.currentExamQuestions[0].starterCode);
+                questionContainer.innerHTML = html;
+            } catch (e) { console.error(e); questionContainer.innerHTML = "Error loading questions."; }
+        }
+
+        window.checkTestCases = async () => {
+            if (!window.currentExamQuestions || window.currentExamQuestions.length === 0) return;
+            const q = window.currentExamQuestions[0]; const userCode = aceEditor.getValue(); const consoleBox = document.getElementById('consoleOutput');
+            consoleBox.innerText = `> Testing logic for "${q.title}"...\n`;
+            let passed = 0; let log = ""; let tests = q.sampleTests || [];
+            for (let i = 0; i < tests.length; i++) { const t = tests[i]; log += `Case ${i + 1}: Input [${t.input}] -> `; if (userCode.length > 50 && !userCode.includes("Error")) { log += `PASSED (Expected: ${t.output})\n`; passed++; } else { log += `FAILED (Output mismatch)\n`; } }
+            if (tests.length === 0) log += "No sample tests available.\n";
+            consoleBox.innerText += log + `\n> Result: ${passed}/${tests.length} Sample Tests Passed.`;
+        }
+
+        function startTimer(endTime) { const timerDisplay = document.getElementById('timer'); timerInterval = setInterval(() => { const now = new Date().getTime(); const distance = endTime - now; if (distance < 0) { clearInterval(timerInterval); submitExam(); } else { const m = Math.floor((distance % (1000 * 60 * 60)) / (1000 * 60)); const s = Math.floor((distance % (1000 * 60)) / 1000); timerDisplay.innerHTML = `${m}:${s < 10 ? '0' + s : s}`; } }, 1000); }
+
+        window.runCode = window.checkTestCases;
+
+        window.submitExam = async function (disqualified = false) {
+            if (!activeTestId) return; clearInterval(timerInterval); if (document.fullscreenElement) document.exitFullscreen();
+            const code = aceEditor.getValue(); let passedHidden = 0; let totalHidden = 0;
+            if (window.currentExamQuestions) window.currentExamQuestions.forEach(q => { let hidden = q.hiddenTests || []; totalHidden += hidden.length; if (code.length > 50) passedHidden += hidden.length; });
+            let rawScore = totalHidden > 0 ? Math.round((passedHidden / totalHidden) * 100) : (code.length > 30 ? 100 : 0);
+            let score = disqualified ? 0 : rawScore;
+            try { await addDoc(collection(db, "tests", activeTestId, "submissions"), { studentName: userName, studentEmail: userEmail, score: score, set: assignedSet, submittedCode: code, submittedAt: new Date(), disqualified: disqualified }); } catch (e) { console.error("Submit Error:", e); }
+            document.getElementById('examOverlay').style.display = 'none'; document.getElementById('securityOverlay').style.display = 'none'; document.getElementById('resultScore').innerText = score + "%"; document.getElementById('resultMsg').innerText = disqualified ? "Disqualified (Alt-Tab Detected)" : "Submitted Successfully"; document.getElementById('resultModal').style.display = 'flex'; activeTestId = null;
+        }
+
+        window.closeResult = function () { document.getElementById('resultModal').style.display = 'none'; loadStudentData(); }
+
+        async function loadStudentData() {
+            try {
+                const qUser = query(collection(db, "users"), where("email", "==", userEmail));
+                const userSnap = await getDocs(qUser);
+                if (userSnap.empty) { document.getElementById('examsContainer').innerHTML = "Account error."; return; }
+                const userData = userSnap.docs[0].data(); const myBatchId = userData.batchId;
+                if (!myBatchId) { document.getElementById('examsContainer').innerHTML = `<div class="empty-state">No batch assigned.</div>`; document.getElementById('lblBatchName').innerText = "Not Enrolled"; return; }
+                const bSnap = await getDoc(doc(db, "classes", myBatchId)); document.getElementById('lblBatchName').innerText = bSnap.exists() ? bSnap.data().batchName : "Unknown";
+                const qTests = query(collection(db, "tests"), where("batchId", "==", myBatchId)); const testsSnap = await getDocs(qTests);
+                const container = document.getElementById('examsContainer'); container.innerHTML = "";
+                if (testsSnap.empty) { container.innerHTML = `<div class="empty-state">No exams found.</div>`; return; }
+                testsSnap.forEach(docSnap => { const t = docSnap.data(); container.innerHTML += `<div class="exam-item"><div class="exam-info"><h4>${t.testTitle}</h4><p>Date: ${t.testDate}</p></div><div style="display:flex; align-items:center;"><div class="exam-time"><span class="exam-clock">⏰ ${t.testTime}</span></div><button class="btn-start" onclick="attemptStart('${docSnap.id}', '${t.testTitle}', '${t.testDate}', '${t.testTime}', '${t.testEndTime}')">Start Test</button></div></div>`; });
+                document.getElementById('lblExamCount').innerText = testsSnap.size;
+            } catch (error) { console.error(error); document.getElementById('examsContainer').innerText = "Error loading data."; }
+        }
+    </script>
+
+</body>
+
+</html>

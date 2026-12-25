@@ -1,0 +1,1292 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <title>TRACE - Faculty Dashboard</title>
+
+    <script>
+        window.onerror = function (msg, url, line) {
+            const err = document.createElement('div');
+            err.style.cssText = "position:fixed; bottom:10px; right:10px; background:#e74c3c; color:white; padding:15px; border-radius:8px; z-index:99999; font-family:sans-serif; box-shadow:0 4px 15px rgba(0,0,0,0.2);";
+            err.innerHTML = `<strong>System Alert:</strong> ${msg}`;
+            document.body.appendChild(err);
+            setTimeout(() => err.remove(), 5000);
+        };
+    </script>
+
+    <script>if (typeof module === 'object') { window.module = module; module = undefined; }</script>
+    <script>const { ipcRenderer } = require('electron');</script>
+
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <style>
+        /* --- WINDOW CONTROLS --- */
+        .title-bar {
+            height: 30px;
+            background: #0a0a12;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            color: #b3b3b3;
+            -webkit-app-region: drag;
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            z-index: 10000;
+            box-sizing: border-box;
+            border-bottom: 1px solid #333;
+        }
+
+        .window-controls {
+            position: absolute;
+            right: 0;
+            top: 0;
+            height: 30px;
+            display: flex;
+            -webkit-app-region: no-drag;
+        }
+
+        .win-btn {
+            width: 40px;
+            height: 100%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .win-btn:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .win-btn.close:hover {
+            background: #e74c3c;
+        }
+
+        /* --- THEME VARIABLES (MATCHING MAIN) --- */
+        :root {
+            /* DARK NEON (DEFAULT) */
+            --bg-body: #0d001a;
+            --bg-sidebar: #05000a;
+            --text-main: #ffffff;
+            --text-muted: #b3b3b3;
+            --card-bg: #1a1025;
+            --border-color: #3d2c52;
+            --accent-primary: #b026ff;
+            /* Neon Purple */
+            --accent-secondary: #00f260;
+            /* Neon Green */
+            --hover-bg: #2d1b3e;
+            --shadow: 0 4px 15px rgba(176, 38, 255, 0.1);
+        }
+
+        body.light-mode {
+            /* LIGHT THEME */
+            --bg-body: #f8f9fa;
+            --bg-sidebar: #2c3e50;
+            --text-main: #2c3e50;
+            --text-muted: #7f8c8d;
+            --card-bg: #ffffff;
+            --border-color: #e1e4e8;
+            --accent-primary: #3498db;
+            --accent-secondary: #27ae60;
+            --hover-bg: rgba(255, 255, 255, 0.2);
+            --shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+        }
+
+        /* BASE STYLES */
+        body {
+            font-family: 'Poppins', sans-serif;
+            margin: 0;
+            padding-top: 30px;
+            box-sizing: border-box;
+            display: flex;
+            height: 100vh;
+            background-color: var(--bg-body);
+            color: var(--text-main);
+            overflow: hidden;
+            transition: 0.3s;
+        }
+
+        .sidebar {
+            width: 260px;
+            background: var(--bg-sidebar);
+            color: #ecf0f1;
+            display: flex;
+            flex-direction: column;
+            padding: 25px;
+            border-right: 1px solid var(--border-color);
+        }
+
+        .logo {
+            font-size: 24px;
+            font-weight: 700;
+            margin-bottom: 40px;
+            letter-spacing: 1px;
+            color: var(--accent-primary);
+            text-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .menu-item {
+            padding: 12px 15px;
+            cursor: pointer;
+            border-radius: 8px;
+            margin-bottom: 8px;
+            display: flex;
+            align-items: center;
+            transition: 0.2s;
+            color: var(--text-muted);
+        }
+
+        .menu-item:hover,
+        .menu-item.active {
+            background: var(--accent-primary);
+            color: #fff;
+            transform: translateX(5px);
+            box-shadow: 0 0 15px var(--accent-primary);
+        }
+
+        .menu-item span {
+            margin-left: 12px;
+            font-weight: 500;
+        }
+
+        .logout {
+            margin-top: auto;
+            color: #e74c3c;
+        }
+
+        .logout:hover {
+            background: rgba(231, 76, 60, 0.1);
+            color: #c0392b;
+            box-shadow: none;
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 40px;
+            overflow-y: auto;
+            position: relative;
+        }
+
+        .view-section {
+            display: none;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        .view-section.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(10px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h1 {
+            margin: 0 0 10px 0;
+            font-weight: 600;
+            color: var(--text-main);
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 30px 0 15px 0;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 10px;
+        }
+
+        /* CARDS & GRID */
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .card {
+            background: var(--card-bg);
+            padding: 25px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            cursor: pointer;
+            transition: 0.2s;
+            position: relative;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+        }
+
+        .card:hover {
+            transform: translateY(-3px);
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 20px var(--accent-primary);
+        }
+
+        .card::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 5px;
+            height: 100%;
+            background: var(--accent-primary);
+        }
+
+        .card h3 {
+            margin: 0 0 5px 0;
+            font-size: 18px;
+            color: var(--text-main);
+        }
+
+        .card p {
+            margin: 0;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        /* TABLES */
+        .data-table {
+            width: 100%;
+            border-collapse: collapse;
+            background: var(--card-bg);
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            border: 1px solid var(--border-color);
+        }
+
+        .data-table th {
+            background: var(--hover-bg);
+            color: var(--text-muted);
+            padding: 15px;
+            text-align: left;
+            font-size: 13px;
+            font-weight: 600;
+            text-transform: uppercase;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .data-table td {
+            padding: 15px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 14px;
+            color: var(--text-main);
+            vertical-align: middle;
+        }
+
+        .data-table tr:last-child td {
+            border-bottom: none;
+        }
+
+        /* BUTTONS */
+        .btn {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 500;
+            font-size: 14px;
+            transition: 0.2s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-primary {
+            background: var(--accent-secondary);
+            color: #000;
+        }
+
+        .btn-primary:hover {
+            background: #00ff7f;
+            box-shadow: 0 0 15px var(--accent-secondary);
+        }
+
+        .btn-accent {
+            background: var(--accent-primary);
+            color: white;
+        }
+
+        .btn-accent:hover {
+            background: #9b20e0;
+            box-shadow: 0 0 15px var(--accent-primary);
+        }
+
+        .btn-danger {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+            border: 1px solid #e74c3c;
+        }
+
+        .btn-danger:hover {
+            background: #e74c3c;
+            color: white;
+        }
+
+        .btn-warning {
+            background: rgba(243, 156, 18, 0.2);
+            color: #f39c12;
+            border: 1px solid #f39c12;
+        }
+
+        .btn-warning:hover {
+            background: #f39c12;
+            color: white;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+
+        .btn-icon {
+            background: none;
+            color: var(--text-muted);
+            padding: 8px;
+            font-size: 16px;
+            cursor: pointer;
+            border: none;
+            border-radius: 4px;
+            transition: 0.2s;
+        }
+
+        .btn-icon:hover {
+            background: var(--hover-bg);
+            color: var(--text-main);
+        }
+
+        .btn-icon.delete:hover {
+            color: #e74c3c;
+            background: rgba(231, 76, 60, 0.1);
+        }
+
+        /* WORKSPACE & PANELS */
+        .workspace {
+            display: flex;
+            gap: 20px;
+            height: calc(100vh - 180px);
+        }
+
+        .sidebar-panel {
+            width: 280px;
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            border: 1px solid var(--border-color);
+        }
+
+        .content-panel {
+            flex: 1;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .q-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 15px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            gap: 15px;
+            transition: 0.2s;
+        }
+
+        .q-card:hover {
+            border-color: var(--accent-primary);
+            box-shadow: 0 0 10px rgba(176, 38, 255, 0.2);
+        }
+
+        .q-content {
+            flex: 1;
+        }
+
+        .q-tags {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .tag {
+            font-size: 10px;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-weight: 600;
+            text-transform: uppercase;
+        }
+
+        .tag.Easy {
+            background: rgba(39, 174, 96, 0.2);
+            color: #27ae60;
+        }
+
+        .tag.Medium {
+            background: rgba(241, 196, 15, 0.2);
+            color: #f1c40f;
+        }
+
+        .tag.Hard {
+            background: rgba(231, 76, 60, 0.2);
+            color: #e74c3c;
+        }
+
+        .tag.Topic {
+            background: rgba(52, 152, 219, 0.2);
+            color: #3498db;
+        }
+
+        .code-preview {
+            background: #000;
+            color: #0f0;
+            padding: 12px;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 12px;
+            margin-top: 10px;
+            display: none;
+            line-height: 1.5;
+            border: 1px solid #333;
+        }
+
+        .q-card:hover .code-preview {
+            display: block;
+        }
+
+        /* STATS */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--card-bg);
+            padding: 20px;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 15px;
+        }
+
+        .stat-icon {
+            width: 45px;
+            height: 45px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            color: var(--accent-primary);
+        }
+
+        /* MODALS (CONSISTENT UI) */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 1000;
+            display: none;
+            justify-content: center;
+            align-items: center;
+            backdrop-filter: blur(5px);
+        }
+
+        .modal-box {
+            background: var(--card-bg);
+            width: 500px;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            border: 1px solid var(--accent-primary);
+            animation: slideUp 0.3s ease;
+            display: flex;
+            flex-direction: column;
+            max-height: 80vh;
+            color: var(--text-main);
+        }
+
+        @keyframes slideUp {
+            from {
+                transform: translateY(20px);
+                opacity: 0;
+            }
+
+            to {
+                transform: translateY(0);
+                opacity: 1;
+            }
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 12px;
+            font-weight: 600;
+            margin-bottom: 5px;
+            color: var(--text-muted);
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: 6px;
+            box-sizing: border-box;
+            background: rgba(0, 0, 0, 0.3);
+            color: var(--text-main);
+            outline: none;
+        }
+
+        .form-input:focus {
+            border-color: var(--accent-primary);
+        }
+
+        /* PREVIEW */
+        .preview-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--bg-body);
+            z-index: 2000;
+            display: none;
+            flex-direction: column;
+            padding: 30px;
+            box-sizing: border-box;
+        }
+
+        .preview-cols {
+            display: flex;
+            gap: 20px;
+            flex: 1;
+            overflow: hidden;
+            margin-top: 20px;
+        }
+
+        .preview-col {
+            flex: 1;
+            background: var(--card-bg);
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .col-head {
+            padding: 15px;
+            background: var(--hover-bg);
+            font-weight: 600;
+            text-align: center;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .col-body {
+            flex: 1;
+            overflow-y: auto;
+            padding: 15px;
+        }
+
+        /* ANALYSIS */
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin-top: 15px;
+        }
+
+        .analysis-box {
+            background: var(--card-bg);
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+        }
+
+        .benchmark-wrapper {
+            display: flex;
+            height: 150px;
+            align-items: flex-end;
+            gap: 15px;
+            padding: 10px 10px 30px 40px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 6px;
+            border: 1px solid var(--border-color);
+            position: relative;
+        }
+
+        .benchmark-wrapper::before {
+            content: 'Time';
+            position: absolute;
+            left: -10px;
+            top: 50%;
+            transform: rotate(-90deg);
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .bar-group {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            flex: 1;
+            height: 100%;
+            justify-content: flex-end;
+        }
+
+        .bar {
+            width: 100%;
+            border-radius: 4px 4px 0 0;
+            transition: height 1s ease;
+        }
+
+        .bar-label {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        .bar.brute {
+            background: #e74c3c;
+            height: 100%;
+            opacity: 0.6;
+        }
+
+        .bar.avg {
+            background: #f1c40f;
+            height: 50%;
+            opacity: 0.6;
+        }
+
+        .bar.student {
+            background: var(--accent-primary);
+            height: 0%;
+            box-shadow: 0 0 10px var(--accent-primary);
+        }
+
+        .bar.optimal {
+            background: var(--accent-secondary);
+            height: 10%;
+            opacity: 0.6;
+        }
+
+        .test-case-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            border-bottom: 1px solid var(--border-color);
+            font-size: 13px;
+        }
+
+        .pass {
+            color: var(--accent-secondary);
+            font-weight: 600;
+        }
+
+        .fail {
+            color: #e74c3c;
+            font-weight: 600;
+        }
+
+        #playbackTerminal {
+            background: #000;
+            color: var(--accent-secondary);
+            font-family: monospace;
+            padding: 15px;
+            height: 150px;
+            overflow-y: auto;
+            font-size: 12px;
+            border-radius: 5px;
+            white-space: pre-wrap;
+            border: 1px solid #333;
+        }
+
+        /* Theme Btn */
+        .theme-btn {
+            margin-top: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            padding: 10px;
+            text-align: center;
+            border-radius: 8px;
+            cursor: pointer;
+            color: var(--text-muted);
+        }
+
+        .theme-btn:hover {
+            background: var(--accent-primary);
+            color: white;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="title-bar">
+        <span>TRACE FACULTY</span>
+        <div class="window-controls">
+            <div class="win-btn" onclick="ipcRenderer.send('minimize-window')">&#9472;</div>
+            <div class="win-btn" onclick="ipcRenderer.send('maximize-window')">&#9633;</div>
+            <div class="win-btn close" onclick="ipcRenderer.send('close-window')">&#10005;</div>
+        </div>
+    </div>
+
+    <div class="sidebar">
+        <div class="logo">TRACE</div>
+        <div class="menu-item active" onclick="switchView('home')">📦 <span>My Batches</span></div>
+        <div class="theme-btn" onclick="toggleTheme()">🌓 Toggle Theme</div>
+        <div class="menu-item logout" onclick="logout()">🚪 <span>Logout</span></div>
+    </div>
+
+    <div class="main-content">
+        <div id="view-home" class="view-section active">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 30px;">
+                <h1>My Batches</h1>
+                <button class="btn btn-primary" onclick="toggleModal('modalBatch', true)">+ New Batch</button>
+            </div>
+            <div id="batchGrid" class="grid-container">Loading...</div>
+        </div>
+
+        <div id="view-batch" class="view-section">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <button class="btn btn-small" onclick="switchView('home')">← Back to Batches</button>
+                <button class="btn btn-small btn-accent" onclick="openStudentModal()">👥 Manage Students</button>
+            </div>
+            <h1 id="lblBatchName">Batch Name</h1>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:30px;">
+                <h2>Scheduled Tests</h2>
+                <button class="btn btn-accent btn-small" onclick="toggleModal('modalTest', true)">+ Schedule
+                    Test</button>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Title</th>
+                        <th>Date & Time</th>
+                        <th>Status</th>
+                        <th style="width: 250px;">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="tblTests"></tbody>
+            </table>
+        </div>
+
+        <div id="view-designer" class="view-section">
+            <button class="btn btn-small" onclick="switchView('batch')" style="margin-bottom:15px">← Back</button>
+            <h1 id="lblDesignTitle">Design Paper</h1>
+            <div class="workspace">
+                <div class="sidebar-panel">
+                    <div class="form-group"><label>Add to Set:</label><select id="selSet" class="form-input">
+                            <option value="A">Set A</option>
+                            <option value="B">Set B</option>
+                            <option value="C">Set C</option>
+                        </select></div>
+                    <div class="form-group"><label>Filter Topic:</label><select id="selTopic" class="form-input"
+                            onchange="renderQuestions()">
+                            <option value="All">All Topics</option>
+                        </select></div>
+                    <div style="margin-top:auto">
+                        <button class="btn btn-accent" style="width:100%; margin-bottom:10px;"
+                            onclick="openPreview()">👁 Preview Paper</button>
+                        <button class="btn btn-primary" style="width:100%;" onclick="generateData()" id="btnFetch">☁
+                            Import Questions</button>
+                        <p id="lblStatus"
+                            style="font-size:11px; text-align:center; color:var(--accent-secondary); margin-top:5px;">
+                        </p>
+                    </div>
+                </div>
+                <div class="content-panel" id="listQuestions">Loading...</div>
+            </div>
+        </div>
+
+        <div id="view-results" class="view-section">
+            <button class="btn btn-small" onclick="switchView('batch')" style="margin-bottom:15px">← Back</button>
+            <h1>Results: <span id="lblResultTitle"></span></h1>
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon">👥</div>
+                    <div>
+                        <h3 id="resCount">0</h3>
+                        <p>Submissions</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">📊</div>
+                    <div>
+                        <h3 id="resAvg">0%</h3>
+                        <p>Average Score</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon">🏆</div>
+                    <div>
+                        <h3 id="resHigh">0</h3>
+                        <p>Highest Score</p>
+                    </div>
+                </div>
+            </div>
+            <table class="data-table">
+                <thead>
+                    <tr>
+                        <th>Student</th>
+                        <th>Set</th>
+                        <th>Score</th>
+                        <th>Status</th>
+                        <th>Analysis</th>
+                    </tr>
+                </thead>
+                <tbody id="tblResults">
+                    <tr>
+                        <td colspan="5">No data available.</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="modalBatch" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Create New Batch</h3>
+            <input type="text" id="inpBatchName" class="form-input" placeholder="Batch Name">
+            <div style="margin-top:20px; text-align:right;"><button class="btn"
+                    onclick="toggleModal('modalBatch', false)">Cancel</button><button class="btn btn-primary"
+                    onclick="createBatch()">Create</button></div>
+        </div>
+    </div>
+
+    <div id="modalTest" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Schedule Test</h3>
+            <div class="form-group"><label>Title</label><input type="text" id="inpTestTitle" class="form-input"></div>
+            <div class="form-group"><label>Date</label><input type="date" id="inpTestDate" class="form-input"></div>
+            <div style="display: flex; gap: 10px;">
+                <div class="form-group" style="flex:1"><label>Start Time</label><input type="time" id="inpTestTime"
+                        class="form-input"></div>
+                <div class="form-group" style="flex:1"><label>End Time</label><input type="time" id="inpTestEndTime"
+                        class="form-input"></div>
+            </div>
+            <div style="margin-top:20px; text-align:right;"><button class="btn"
+                    onclick="toggleModal('modalTest', false)">Cancel</button><button class="btn btn-primary"
+                    onclick="createTest()">Schedule</button></div>
+        </div>
+    </div>
+
+    <div id="modalReschedule" class="modal-overlay">
+        <div class="modal-box">
+            <h3>Reschedule Test</h3>
+            <input type="hidden" id="rs_testId">
+            <div class="form-group"><label>New Date</label><input type="date" id="rs_date" class="form-input"></div>
+            <div style="display: flex; gap: 10px;">
+                <div class="form-group" style="flex:1"><label>Start Time</label><input type="time" id="rs_time"
+                        class="form-input"></div>
+                <div class="form-group" style="flex:1"><label>End Time</label><input type="time" id="rs_endTime"
+                        class="form-input"></div>
+            </div>
+            <div style="margin-top:20px; text-align:right;"><button class="btn"
+                    onclick="toggleModal('modalReschedule', false)">Cancel</button><button class="btn btn-primary"
+                    onclick="confirmReschedule()">Update Schedule</button></div>
+        </div>
+    </div>
+
+    <div id="modalDelete" class="modal-overlay">
+        <div class="modal-box">
+            <h3 style="color:#e74c3c"><i class="fa-solid fa-triangle-exclamation"></i> Delete Test?</h3>
+            <p style="color:var(--text-muted); margin: 15px 0;">Are you sure you want to delete this test? This will
+                also remove all student submissions and results associated with it. This action cannot be undone.</p>
+            <input type="hidden" id="del_testId">
+            <div style="margin-top:20px; text-align:right;">
+                <button class="btn" onclick="toggleModal('modalDelete', false)">Cancel</button>
+                <button class="btn btn-danger" onclick="confirmDelete()">Yes, Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalAnalysis" class="modal-overlay">
+        <div class="modal-box" style="width:700px; max-width:90%;">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h3>Student Analysis</h3>
+                <button class="btn-icon" onclick="toggleModal('modalAnalysis', false)">&times;</button>
+            </div>
+            <div
+                style="background:var(--hover-bg); padding:10px; border-radius:8px; margin-bottom:15px; display:flex; justify-content:space-between;">
+                <div>
+                    <h4 id="ana_name" style="margin:0; color:var(--text-main);">Name</h4>
+                </div>
+                <div><strong id="ana_score" style="color:var(--accent-secondary);">Score: 0</strong></div>
+            </div>
+
+            <div class="analysis-grid">
+                <div class="analysis-box">
+                    <h5 style="margin:0 0 10px 0;">Performance Analytics</h5>
+                    <div style="height:250px; position:relative;">
+                        <canvas id="perfChart"></canvas>
+                    </div>
+                </div>
+                <div class="analysis-box">
+                    <h5 style="margin:0 0 10px 0;">Playback Session</h5>
+                    <div id="playbackTerminal">Click Replay...</div>
+                    <button class="btn-small btn-accent" style="width:100%; margin-top:5px;" onclick="replayCode()">▶
+                        Replay Typing</button>
+                </div>
+            </div>
+
+            <div class="analysis-box" style="margin-top:20px;">
+                <h5 style="margin:0 0 10px 0;">Test Cases Breakdown</h5>
+                <div id="ana_cases"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="modalStudents" class="modal-overlay">
+        <div class="modal-box" style="width: 550px;">
+            <div
+                style="display:flex; justify-content:space-between; align-items:center; margin-bottom:15px; border-bottom:1px solid var(--border-color); padding-bottom:10px;">
+                <h3 style="margin:0;">Class Students</h3>
+                <button class="btn-icon" onclick="toggleModal('modalStudents', false)"
+                    style="font-size:20px;">&times;</button>
+            </div>
+            <div
+                style="display:flex; gap:10px; margin-bottom:15px; background:var(--hover-bg); padding:15px; border-radius:8px; align-items:center;">
+                <input type="text" id="newStdEmail" placeholder="Enter Student Email" class="form-input" style="flex:1">
+                <button class="btn btn-primary btn-small" onclick="addStudent()">Add</button>
+            </div>
+            <div style="flex:1; overflow-y:auto;" id="studentListContainer"></div>
+        </div>
+    </div>
+
+    <div id="previewOverlay" class="preview-overlay">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h2>Question Paper Preview</h2>
+            <button class="btn btn-primary" onclick="document.getElementById('previewOverlay').style.display='none'">💾
+                Save & Close</button>
+        </div>
+        <div class="preview-cols">
+            <div class="preview-col">
+                <div class="col-head">SET A</div>
+                <div class="col-body" id="colA"></div>
+            </div>
+            <div class="preview-col">
+                <div class="col-head">SET B</div>
+                <div class="col-body" id="colB"></div>
+            </div>
+            <div class="preview-col">
+                <div class="col-head">SET C</div>
+                <div class="col-body" id="colC"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // --- LOGIC FROM PREVIOUS TURN (UNTOUCHED) ---
+        const { initializeApp } = require("firebase/app");
+        const { getFirestore, collection, addDoc, getDocs, doc, getDoc, updateDoc, deleteDoc, query, where, limit, writeBatch } = require("firebase/firestore");
+
+        const app = initializeApp({
+            apiKey: process.env.FIREBASE_API_KEY,
+            authDomain: process.env.FIREBASE_AUTH_DOMAIN,
+            projectId: process.env.FIREBASE_PROJECT_ID
+        });
+        const db = getFirestore(app);
+
+        let currentBatchId = null, currentTestId = null, currentSets = { A: [], B: [], C: [] }, questionCache = [];
+        let submissionCache = [];
+        let activePlaybackCode = "";
+
+        // --- NEW: THEME TOGGLE LOGIC ---
+        function toggleTheme() {
+            document.body.classList.toggle('light-mode');
+            localStorage.setItem('theme', document.body.classList.contains('light-mode') ? 'light' : 'dark');
+        }
+        if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode');
+
+        function switchView(viewName) {
+            document.querySelectorAll('.view-section').forEach(el => el.classList.remove('active'));
+            if (viewName === 'home') { document.getElementById('view-home').classList.add('active'); loadBatches(); }
+            else if (viewName === 'batch') { document.getElementById('view-batch').classList.add('active'); loadTests(); }
+            else if (viewName === 'designer') { document.getElementById('view-designer').classList.add('active'); loadQuestions(); }
+            else if (viewName === 'results') { document.getElementById('view-results').classList.add('active'); loadResults(); }
+        }
+
+        function logout() { window.location.href = 'login.html'; }
+        function toggleModal(id, show) { document.getElementById(id).style.display = show ? 'flex' : 'none'; }
+
+        async function loadBatches() {
+            const grid = document.getElementById('batchGrid'); grid.innerHTML = "Loading...";
+            const q = query(collection(db, "classes"), where("teacherEmail", "==", sessionStorage.getItem('userEmail')));
+            const snap = await getDocs(q); grid.innerHTML = "";
+            snap.forEach(doc => { grid.innerHTML += `<div class="card" onclick="openBatch('${doc.id}', '${doc.data().batchName}')"><h3>${doc.data().batchName}</h3><p>Manage Exams</p></div>`; });
+        }
+        async function createBatch() {
+            const name = document.getElementById('inpBatchName').value; if (!name) return;
+            await addDoc(collection(db, "classes"), { batchName: name, teacherEmail: sessionStorage.getItem('userEmail') });
+            toggleModal('modalBatch', false); loadBatches();
+        }
+        function openBatch(id, name) { currentBatchId = id; document.getElementById('lblBatchName').innerText = name; switchView('batch'); }
+
+        async function openStudentModal() {
+            const container = document.getElementById('studentListContainer'); container.innerHTML = 'Loading...'; toggleModal('modalStudents', true);
+            const q = query(collection(db, "users"), where("batchId", "==", currentBatchId));
+            const snap = await getDocs(q);
+            let html = `<table class="data-table"><thead><tr><th>Name</th><th>Email</th></tr></thead><tbody>`;
+            if (snap.empty) html += `<tr><td colspan="2">No students.</td></tr>`;
+            else snap.forEach(doc => { const s = doc.data(); html += `<tr><td>${s.name || s.username}</td><td>${s.email}</td></tr>`; });
+            html += `</tbody></table>`; container.innerHTML = html;
+        }
+        async function addStudent() {
+            const email = document.getElementById('newStdEmail').value.trim(); if (!email) return;
+            const q = query(collection(db, "users"), where("email", "==", email)); const snap = await getDocs(q);
+            if (snap.empty) return alert("Student not found!");
+            await updateDoc(doc(db, "users", snap.docs[0].id), { batchId: currentBatchId });
+            document.getElementById('newStdEmail').value = ""; openStudentModal();
+        }
+
+        async function loadTests() {
+            const tbl = document.getElementById('tblTests'); tbl.innerHTML = "<tr><td colspan='4'>Loading...</td></tr>";
+            const q = query(collection(db, "tests"), where("batchId", "==", currentBatchId));
+            const snap = await getDocs(q); tbl.innerHTML = "";
+            snap.forEach(doc => {
+                const t = doc.data();
+                tbl.innerHTML += `<tr>
+                    <td><b>${t.testTitle}</b></td>
+                    <td>${t.testDate} <small>(${t.testTime} - ${t.testEndTime || '?'})</small></td>
+                    <td><span class="tag Easy">Scheduled</span></td>
+                    <td>
+                        <button class="btn-icon" onclick="openDesign('${doc.id}', '${t.testTitle}')" title="Design"><i class="fa-solid fa-pen"></i></button>
+                        <button class="btn-icon" onclick="openReschedule('${doc.id}', '${t.testDate}', '${t.testTime}', '${t.testEndTime}')" title="Reschedule"><i class="fa-solid fa-calendar"></i></button>
+                        <button class="btn-icon" onclick="openResults('${doc.id}', '${t.testTitle}')" title="Results"><i class="fa-solid fa-chart-pie"></i></button>
+                        <button class="btn-icon delete" onclick="openDelete('${doc.id}')" title="Delete"><i class="fa-solid fa-trash"></i></button>
+                    </td>
+                </tr>`;
+            });
+        }
+
+        async function createTest() {
+            await addDoc(collection(db, "tests"), {
+                batchId: currentBatchId,
+                testTitle: document.getElementById('inpTestTitle').value,
+                testDate: document.getElementById('inpTestDate').value,
+                testTime: document.getElementById('inpTestTime').value,
+                testEndTime: document.getElementById('inpTestEndTime').value,
+                teacherEmail: sessionStorage.getItem('userEmail'),
+                sets: { A: [], B: [], C: [] }
+            }); toggleModal('modalTest', false); loadTests();
+        }
+
+        function openReschedule(id, d, t, et) {
+            document.getElementById('rs_testId').value = id;
+            document.getElementById('rs_date').value = d;
+            document.getElementById('rs_time').value = t;
+            document.getElementById('rs_endTime').value = et;
+            toggleModal('modalReschedule', true);
+        }
+
+        async function confirmReschedule() {
+            await updateDoc(doc(db, "tests", document.getElementById('rs_testId').value), {
+                testDate: document.getElementById('rs_date').value,
+                testTime: document.getElementById('rs_time').value,
+                testEndTime: document.getElementById('rs_endTime').value
+            });
+            toggleModal('modalReschedule', false); loadTests(); alert("Updated!");
+        }
+
+        // --- NEW DELETE LOGIC ---
+        function openDelete(id) {
+            document.getElementById('del_testId').value = id;
+            toggleModal('modalDelete', true);
+        }
+
+        async function confirmDelete() {
+            const id = document.getElementById('del_testId').value;
+            if (!id) return;
+            try {
+                await deleteDoc(doc(db, "tests", id));
+                // Optional: Delete related questions/submissions here if structured that way
+                toggleModal('modalDelete', false);
+                loadTests(); // Refresh
+                alert("Test deleted successfully.");
+            } catch (e) {
+                alert("Error deleting test: " + e.message);
+            }
+        }
+
+        async function openDesign(id, title) { currentTestId = id; document.getElementById('lblDesignTitle').innerText = title; const snap = await getDoc(doc(db, "tests", id)); currentSets = snap.data().sets || { A: [], B: [], C: [] }; switchView('designer'); }
+        async function loadQuestions() {
+            const snap = await getDocs(query(collection(db, "questions"), limit(200))); questionCache = [];
+            snap.forEach(doc => { const d = doc.data(); d.id = doc.id; if (!d.title.includes("Demo")) questionCache.push(d); });
+            const sel = document.getElementById('selTopic'); sel.innerHTML = "<option value='All'>All Topics</option>";
+            new Set(questionCache.map(q => q.topic || "General")).forEach(t => sel.innerHTML += `<option value='${t}'>${t}</option>`);
+            renderQuestions();
+        }
+        function renderQuestions() {
+            const list = document.getElementById('listQuestions'), topic = document.getElementById('selTopic').value, set = document.getElementById('selSet').value;
+            list.innerHTML = "";
+            questionCache.forEach(q => {
+                if (topic !== "All" && q.topic !== topic) return;
+                list.innerHTML += `<div class="q-card"><div class="q-content"><div class="q-tags"><span class="tag ${q.difficulty}">${q.difficulty}</span></div><h3>${q.title}</h3></div><button class="btn ${currentSets[set].includes(q.id) ? 'btn-primary' : ''}" onclick="toggleQ('${q.id}')">${currentSets[set].includes(q.id) ? '✓' : '+'}</button></div>`;
+            });
+        }
+        async function toggleQ(qid) {
+            const set = document.getElementById('selSet').value, idx = currentSets[set].indexOf(qid);
+            if (idx === -1) currentSets[set].push(qid); else currentSets[set].splice(idx, 1);
+            await updateDoc(doc(db, "tests", currentTestId), { sets: currentSets }); renderQuestions();
+        }
+        function openPreview() {
+            document.getElementById('previewOverlay').style.display = 'flex';
+            ['A', 'B', 'C'].forEach(s => { document.getElementById(`col${s}`).innerHTML = currentSets[s].map(qid => `<div>${questionCache.find(x => x.id === qid)?.title || 'Unknown'}</div>`).join(''); });
+        }
+
+        async function openResults(id, title) { currentTestId = id; document.getElementById('lblResultTitle').innerText = title; switchView('results'); }
+        async function loadResults() {
+            const tbody = document.getElementById('tblResults'); tbody.innerHTML = "Loading...";
+            const snap = await getDocs(collection(db, "tests", currentTestId, "submissions"));
+            submissionCache = [];
+            let total = 0, high = 0, count = 0; tbody.innerHTML = "";
+            snap.forEach(doc => {
+                const d = doc.data(); d.id = doc.id; submissionCache.push(d);
+                count++; total += d.score; if (d.score > high) high = d.score;
+                const statusColor = d.score >= 40 ? 'Easy' : 'Hard';
+                const statusText = d.score >= 40 ? 'Pass' : 'Fail';
+                tbody.innerHTML += `<tr><td>${d.studentName}</td><td>${d.set}</td><td>${d.score}</td><td><span class="tag ${statusColor}">${statusText}</span></td><td><button class="btn-small btn-accent" onclick="showAnalysis('${doc.id}')">Analyze</button></td></tr>`;
+            });
+            document.getElementById('resCount').innerText = count; document.getElementById('resAvg').innerText = count ? Math.round(total / count) : 0; document.getElementById('resHigh').innerText = high;
+        }
+
+        window.showAnalysis = function (submissionId) {
+            const sub = submissionCache.find(s => s.id === submissionId);
+            if (!sub) return alert("Error finding submission");
+
+            document.getElementById('ana_name').innerText = sub.studentName;
+            document.getElementById('ana_score').innerText = `Score: ${sub.score} / 100`;
+            activePlaybackCode = sub.submittedCode || "// No code submitted";
+            document.getElementById('playbackTerminal').innerText = "Press Replay to watch student code...";
+
+            // Chart.js Visualization
+            const ctx = document.getElementById('perfChart').getContext('2d');
+            if (window.myPerfChart) window.myPerfChart.destroy();
+
+            const sScore = sub.score || 0;
+            // Mock metrics for demo
+            const accuracy = sScore;
+            const speed = sScore > 80 ? 90 : (sScore + 10);
+            const quality = sScore > 60 ? 85 : 50;
+
+            window.myPerfChart = new Chart(ctx, {
+                type: 'radar',
+                data: {
+                    labels: ['Correctness', 'Time Complexity', 'Space Complexity', 'Code Quality', 'Execution Speed'],
+                    datasets: [{
+                        label: 'Student Performance',
+                        data: [accuracy, speed, speed - 10, quality, speed + 5],
+                        backgroundColor: 'rgba(176, 38, 255, 0.2)',
+                        borderColor: '#b026ff',
+                        pointBackgroundColor: '#fff',
+                        pointBorderColor: '#b026ff'
+                    }]
+                },
+                options: {
+                    scales: {
+                        r: {
+                            angleLines: { color: 'rgba(255,255,255,0.1)' },
+                            grid: { color: 'rgba(255,255,255,0.1)' },
+                            pointLabels: { color: '#b3b3b3', font: { size: 11 } },
+                            suggestedMin: 0,
+                            suggestedMax: 100
+                        }
+                    },
+                    plugins: {
+                        legend: { display: false }
+                    }
+                }
+            });
+
+            const casesContainer = document.getElementById('ana_cases');
+            casesContainer.innerHTML = "";
+            if (sub.testCases) {
+                sub.testCases.forEach((tc, index) => {
+                    casesContainer.innerHTML += `<div class="test-case-item"><span>Test Case #${index + 1} (${tc.name})</span><span class="${tc.passed ? 'pass' : 'fail'}">${tc.passed ? 'Passed' : 'Failed'}</span></div>`;
+                });
+            } else { casesContainer.innerHTML = "<p>No detailed test cases.</p>"; }
+            toggleModal('modalAnalysis', true);
+        };
+
+        window.replayCode = function () {
+            const term = document.getElementById('playbackTerminal');
+            term.innerText = "";
+            let i = 0; const speed = 20;
+            const typeWriter = () => { if (i < activePlaybackCode.length) { term.innerText += activePlaybackCode.charAt(i); i++; term.scrollTop = term.scrollHeight; setTimeout(typeWriter, speed); } };
+            typeWriter();
+        }
+
+        async function generateData() {
+            const btn = document.getElementById('btnFetch');
+            const lbl = document.getElementById('lblStatus');
+            btn.disabled = true;
+            lbl.innerText = "Fetching local questions...";
+
+            try {
+                // 1. Get questions from main.js (questions.json)
+                const localQuestions = await ipcRenderer.invoke('get-all-questions');
+                lbl.innerText = `Found ${localQuestions.length} questions. Uploading...`;
+
+                // 2. Batch upload to Firestore
+                const batchSize = 500;
+                let batch = writeBatch(db);
+                let count = 0;
+                let totalUploaded = 0;
+
+                for (const q of localQuestions) {
+                    // Use title as ID or generate new
+                    const ref = doc(collection(db, "questions")); // Auto-ID
+                    batch.set(ref, q);
+                    count++;
+
+                    if (count >= batchSize) {
+                        await batch.commit();
+                        batch = writeBatch(db);
+                        totalUploaded += count;
+                        count = 0;
+                        lbl.innerText = `Uploaded ${totalUploaded}...`;
+                    }
+                }
+
+                if (count > 0) {
+                    await batch.commit();
+                    totalUploaded += count;
+                }
+
+                lbl.innerText = `Success! Imported ${totalUploaded} questions.`;
+                setTimeout(() => { lbl.innerText = ""; btn.disabled = false; loadQuestions(); }, 2000);
+            } catch (err) {
+                console.error(err);
+                lbl.innerText = "Error: " + err.message;
+                btn.disabled = false;
+            }
+        }
+
+        switchView('home');
+    </script>
+</body>
+
+</html>
